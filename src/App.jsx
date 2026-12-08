@@ -1,0 +1,358 @@
+import { useState } from 'react'
+import { HashRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
+import {
+  Activity, Award, BadgeCheck, BarChart3, BookOpen, Building2,
+  ChevronRight, Download, Eye, FileCheck2, Fingerprint,
+  GraduationCap, Landmark, LayoutDashboard, LockKeyhole, LogOut, Menu,
+  MessageCircle, Search, Settings, ShieldCheck, TrendingUp, Upload, UserCheck,
+  UserRound, Users, WalletCards, X
+} from 'lucide-react'
+import {
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis
+} from 'recharts'
+import { QRCodeSVG } from 'qrcode.react'
+import { useAuth } from './context/AuthContext.jsx'
+import { authApi } from './services/api.js'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+import './App.css'
+
+const journey = [
+  ['ECDE', 'Early Childhood'],
+  ['Primary', 'Primary Education'],
+  ['Secondary', 'Secondary Education'],
+  ['College', 'Technical College'],
+  ['University', 'University'],
+]
+
+const navItems = {
+  student: [['overview','Overview',LayoutDashboard],['profile','My Profile',UserRound],['identity','My Digital Identity',Fingerprint],['journey','Academic Journey',GraduationCap],['records','Academic Records',BookOpen],['certificates','Certificates',Award],['wallet','Digital Wallet',WalletCards],['requests','Verification Requests',BadgeCheck],['settings','Settings',Settings]],
+  institution: [['overview','Overview',LayoutDashboard],['profile','Institution Profile',Building2],['register','Student Registration',UserCheck],['students','Student Directory',Users],['records','Academic Records',BookOpen],['certificates','Certificate Management',Award],['transfers','Student Transfers',TrendingUp],['requests','Verification Requests',BadgeCheck],['reports','Reports',BarChart3],['settings','Settings',Settings]],
+  employer: [['overview','Overview',LayoutDashboard],['verify','Verify Credentials',ShieldCheck],['history','Verification History',FileCheck2],['pending','Pending Requests',Activity],['reports','Reports',BarChart3],['profile','Organization Profile',Building2],['settings','Settings',Settings]],
+  admin: [['overview','Overview',LayoutDashboard],['learners','Learner Management',Users],['institutions','Institution Management',Landmark],['identity','Identity Management',Fingerprint],['records','Academic Records',BookOpen],['credentials','Credential Management',Award],['ghost','Ghost Learner Detection',UserCheck],['monitor','Verification Monitoring',Eye],['reports','System Reports',BarChart3],['audit','Audit Logs',LockKeyhole],['settings','Settings',Settings]],
+}
+
+const studentRows = [
+  { name:'Amina Njeri', id:'NEIN-KE-240184', level:'Secondary', institution:'Nairobi High School', status:'Verified', grade:'A-' },
+  { name:'Daniel Otieno', id:'NEIN-KE-240192', level:'University', institution:'Kenya Technical University', status:'Verified', grade:'B+' },
+  { name:'Faith Kamau', id:'NEIN-KE-240205', level:'Primary', institution:'Green Valley Academy', status:'Pending', grade:'A' },
+  { name:'Kevin Mwangi', id:'NEIN-KE-240217', level:'College', institution:'Coast Technical College', status:'Verified', grade:'B' },
+]
+
+function Logo({ light=false }) {
+  return <Link className={`logo ${light ? 'logo-light':''}`} to="/">
+    <span className="logo-mark"><GraduationCap size={24}/><span className="logo-node"/></span>
+    <span><strong>ELIMU</strong><b>TRACE</b></span>
+  </Link>
+}
+
+function PublicLayout({ children }) {
+  const [open,setOpen] = useState(false)
+  return <><header className="topbar">
+    <Logo/>
+    <nav className={open ? 'nav open':'nav'}>
+      <Link to="/">Home</Link><a href="/#about">About</a><a href="/#how">How It Works</a><a href="/#features">Features</a><a href="/#contact">Contact</a>
+      <Link className="btn btn-outline" to="/login">Login</Link>
+      <Link className="btn btn-primary" to="/register">Get Started</Link>
+    </nav>
+    <button className="menu-btn" onClick={()=>setOpen(!open)} aria-label="Toggle menu">{open?<X/>:<Menu/>}</button>
+  </header>{children}</>
+}
+
+function Home() {
+  const navigate = useNavigate()
+  const stats = [['25,000+','Registered Learners'],['350+','Educational Institutions'],['18,000+','Verified Credentials'],['98%','Verification Accuracy']]
+  const features = [
+    [Fingerprint,'Unique NEIN','A lifelong national education identity for every learner.'],
+    [UserRound,'Student Digital Identity','Secure, portable identity across all education levels.'],
+    [TrendingUp,'Academic Progress Tracking','A continuous record from ECDE through university.'],
+    [ShieldCheck,'Blockchain Security','Tamper-evident credential verification.'],
+    [Award,'Certificate Verification','Instant confirmation of academic qualifications.'],
+    [Building2,'Employer Portal','Fast and reliable applicant credential checks.'],
+    [UserCheck,'Ghost Learner Detection','Spot duplicate or conflicting learner records.'],
+    [WalletCards,'Digital Academic Wallet','All credentials accessible in one secure place.'],
+  ]
+  return <PublicLayout><main>
+    <section className="hero-section">
+      <div className="hero-copy">
+        <span className="eyebrow"><BadgeCheck size={16}/> NATIONAL DIGITAL EDUCATION IDENTITY</span>
+        <h1>Transforming Education Through <em>Digital Identity.</em></h1>
+        <p>One learner. One identity. A lifetime of verified academic records. ELIMU TRACE connects every stage of education through secure digital credentials.</p>
+        <div className="hero-actions">
+          <button className="btn btn-primary" onClick={()=>navigate('/login')}>Explore Platform <ChevronRight size={18}/></button>
+          <button className="btn btn-white" onClick={()=>navigate('/verify')}>Verify Credentials</button>
+        </div>
+      </div>
+      <div className="hero-art">
+        <div className="orbit orbit-one"/>
+        <div className="orbit orbit-two"/>
+        <div className="identity-card">
+          <div className="identity-head"><Logo/><span className="verified-pill"><BadgeCheck size={13}/> VERIFIED</span></div>
+          <div className="identity-person"><div className="avatar">AN</div><div><b>Amina Njeri</b><span>NEIN-KE-240184</span></div></div>
+          <div className="mini-journey">{journey.map(([n])=> <span key={n}>{n[0]}</span>)}</div>
+          <QRCodeSVG value="ELIMU-TRACE:NEIN-KE-240184" size={68}/>
+        </div>
+      </div>
+    </section>
+    <section className="stats"><div className="demo-label">Sample demonstration figures</div>{stats.map(([n,l])=><div className="stat" key={l}><strong>{n}</strong><span>{l}</span></div>)}</section>
+    <section className="section" id="about">
+      <div className="section-heading"><span>THE CHALLENGE</span><h2>Education records are fragmented and difficult to trust.</h2></div>
+      <div className="two-col">
+        <div className="problem-card"><h3>Why the system needs to change</h3>{['Ghost learners','Duplicate student records','Academic certificate forgery','Difficulty verifying qualifications','Disconnected education records'].map(x=> <div className="check-row warning" key={x}><X size={16}/>{x}</div>)}</div>
+        <div className="solution-card"><h3>One trusted academic identity</h3>{['Digital identity','Academic progression tracking','Tamper-evident credential verification','Instant employer verification'].map(x=> <div className="check-row" key={x}><BadgeCheck size={16}/>{x}</div>)}</div>
+      </div>
+    </section>
+    <section className="section soft" id="how"><div className="section-heading centered"><span>HOW IT WORKS</span><h2>One simple, connected process</h2></div>
+      <div className="steps">{[['01','Student Enrollment','Learners are registered by an approved institution.'],['02','Digital Identity','A unique NEIN is generated for lifelong use.'],['03','Progress Tracking','Academic achievements follow the learner.'],['04','Verification','Employers verify credentials instantly.']].map(([n,t,d])=><div className="step" key={n}><b>{n}</b><h3>{t}</h3><p>{d}</p></div>)}</div>
+      <div className="journey-strip"><span>EDUCATIONAL JOURNEY</span>{journey.map(([n,d],i)=><div key={n}><div className="journey-dot">{i+1}</div><b>{n}</b><small>{d}</small></div>)}</div>
+    </section>
+    <section className="section" id="features"><div className="section-heading centered"><span>PLATFORM FEATURES</span><h2>Built for every education stakeholder</h2></div>
+      <div className="feature-grid">{features.map(([Icon,t,d])=><article className="feature" key={t}><div className="feature-icon"><Icon size={22}/></div><h3>{t}</h3><p>{d}</p></article>)}</div>
+    </section>
+    <section className="cta" id="contact"><div><span>READY TO BUILD TRUST?</span><h2>Your Academic Journey Deserves a Secure Digital Identity.</h2></div><button className="btn btn-gold" onClick={()=>navigate('/register')}>Get Started Today</button></section>
+    <Footer/>
+  </main></PublicLayout>
+}
+
+function Footer() {
+  return <footer className="footer"><div><Logo light/><p>A secure lifetime academic identity platform for learners, institutions and employers.</p></div>
+    <div><h4>Quick Links</h4><Link to="/">Home</Link><a href="/#about">About</a><a href="/#how">How It Works</a></div>
+    <div><h4>Services</h4><Link to="/verify">Credential Verification</Link><Link to="/login">Institution Portal</Link><Link to="/login">Employer Portal</Link></div>
+    <div><h4>Contact</h4><p>hello@elimutrace.demo</p><p>+254 738 313 638</p><p>Nairobi, Kenya</p></div>
+  </footer>
+}
+
+function Login() {
+  const [role,setRole] = useState('student')
+  const [show,setShow] = useState(false)
+  const [error,setError] = useState('')
+  const [loading,setLoading] = useState(false)
+  const navigate = useNavigate()
+  const { login } = useAuth()
+  async function submit(e){
+    e.preventDefault()
+    const data=new FormData(e.currentTarget)
+    const identifier=String(data.get('email')||'').trim()
+    const password=String(data.get('password')||'')
+    if(!identifier||!password){setError('Please complete both login fields.');return}
+    setLoading(true); setError('')
+    try {
+      await login(identifier,password)
+      const redirect={STUDENT:'/student',INSTITUTION:'/institution',EMPLOYER:'/employer',ADMIN:'/admin'}
+      const me=await authApi.me().catch(()=>null)
+      navigate(me?.user?.role ? redirect[me.user.role] : `/${role}`)
+    } catch (err) {
+      setError(err.message || 'Login failed. Check your credentials or confirm the backend is running.')
+    } finally { setLoading(false) }
+  }
+  return <div className="auth-page"><div className="auth-brand"><Logo light/><div><span>SECURE ACCESS</span><h1>Your academic identity, in trusted hands.</h1><p>Access your ELIMU TRACE dashboard with a simulated account.</p></div></div>
+    <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Welcome back</h2><p>Sign in to continue</p>
+      <label>Account role</label><div className="role-grid">{['student','institution','employer','admin'].map(r=><button type="button" className={role===r?'active':''} onClick={()=>setRole(r)} key={r}>{r[0].toUpperCase()+r.slice(1)}</button>)}</div>
+      <label>Email or NEIN</label><input name="email" placeholder="name@example.com" /><label>Password</label><div className="password"><input name="password" type={show?'text':'password'} placeholder="Enter your password"/><button type="button" onClick={()=>setShow(!show)}><Eye size={17}/></button></div>
+      <div className="form-options"><label><input type="checkbox"/> Remember me</label><button type="button" onClick={async()=>{const email=prompt('Enter your account email'); if(email){try{await authApi.forgotPassword(email);alert('If the account exists, reset instructions will be sent.')}catch(err){alert(err.message)}}}}>Forgot password?</button></div>
+      {error&&<div className="form-error">{error}</div>}<button className="btn btn-primary full" type="submit" disabled={loading}>{loading?'Signing in...':'Login'} <ChevronRight size={18}/></button>
+      <small>New to ELIMU TRACE? <Link to="/register">Create an account</Link></small>
+    </form></div></div>
+}
+
+function Register() {
+  const [tab,setTab]=useState('Students')
+  const [sent,setSent]=useState(false)
+  const [error,setError]=useState('')
+  const [loading,setLoading]=useState(false)
+  async function submit(e){
+    e.preventDefault()
+    const data=Object.fromEntries(new FormData(e.currentTarget).entries())
+    setError('')
+    if (tab==='Students' && data.password!==data.confirmPassword) { setError('Passwords do not match.'); return }
+    if (String(data.password||'').length<8) { setError('Password must contain at least 8 characters.'); return }
+    setLoading(true)
+    try {
+      if(tab==='Students') await authApi.registerStudent({
+        fullName:data.fullName,nationalId:data.nationalId,birthCertificateNo:data.birthCertificateNo,
+        dateOfBirth:data.dateOfBirth,gender:data.gender,email:data.email,phone:data.phone,
+        county:data.county,subCounty:data.subCounty,currentLevel:data.currentLevel,
+        currentInstitution:data.currentInstitution,password:data.password,
+      })
+      if(tab==='Institutions') await authApi.registerInstitution({
+        institutionName:data.institutionName,registrationNo:data.registrationNo,
+        institutionCategory:data.institutionCategory,institutionLevel:data.institutionLevel,
+        county:data.county,subCounty:data.subCounty,address:data.address,
+        officialEmail:data.email,phone:data.phone,administratorName:data.administratorName,password:data.password,
+      })
+      if(tab==='Employers') await authApi.registerEmployer({
+        organizationName:data.organizationName,registrationNo:data.registrationNo,
+        organizationType:data.organizationType,contactName:data.contactName,
+        officialEmail:data.email,phone:data.phone,address:data.address,password:data.password,
+      })
+      setSent(true)
+    } catch (err) { setError(err.message || 'Registration could not be completed.') }
+    finally { setLoading(false) }
+  }
+  const studentFields=[
+    ['fullName','Full name','text'],['nationalId','National ID or birth certificate number','text'],
+    ['birthCertificateNo','Birth certificate number (optional)','text'],['dateOfBirth','Date of birth','date'],
+    ['gender','Gender','text'],['email','Email address','email'],['phone','Phone number','tel'],
+    ['county','County','text'],['subCounty','Sub-county','text'],['currentLevel','Current education level','text'],
+    ['currentInstitution','Current institution','text'],
+  ]
+  const institutionFields=[
+    ['institutionName','Institution name','text'],['registrationNo','Institution registration number','text'],
+    ['institutionCategory','Institution category','text'],['institutionLevel','Institution level','text'],
+    ['county','County','text'],['subCounty','Sub-county','text'],['address','Physical address','text'],
+    ['email','Official email','email'],['phone','Phone number','tel'],['administratorName',"Administrator's full name",'text'],
+  ]
+  const employerFields=[
+    ['organizationName','Organization name','text'],['registrationNo','Business registration number','text'],
+    ['organizationType','Organization type','text'],['contactName',"Contact person's name",'text'],
+    ['email','Official email','email'],['phone','Phone number','tel'],['address','Physical address','text'],
+  ]
+  const fields=tab==='Students'?studentFields:tab==='Institutions'?institutionFields:employerFields
+  return <div className="auth-page register-page"><div className="auth-brand"><Logo light/><div><span>JOIN THE NETWORK</span><h1>Create a secure education account.</h1><p>{tab==='Students'?'Your NEIN is generated securely by the backend.':tab==='Institutions'?'Institution accounts require administrator approval.':'Employer accounts require administrator approval.'}</p></div></div>
+    <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Create account</h2>
+      <div className="tabs">{['Students','Institutions','Employers'].map(t=><button type="button" className={tab===t?'active':''} onClick={()=>{setTab(t);setSent(false);setError('')}} key={t}>{t}</button>)}</div>
+      {sent?<div className="success-box"><BadgeCheck/> {tab==='Students'?'Student account submitted successfully.':'Registration submitted for administrator approval.'}</div>:<>
+        <div className="form-grid">{fields.map(([name,label,type])=><div key={name}><label>{label}</label><input name={name} type={type} required={name!=='birthCertificateNo'&&name!=='currentInstitution'} placeholder={label}/></div>)}
+          <div><label>Password</label><input name="password" type="password" required minLength={8} placeholder="Minimum 8 characters"/></div>
+          {tab==='Students'&&<div><label>Confirm password</label><input name="confirmPassword" type="password" required placeholder="Confirm password"/></div>}
+        </div>
+        {error&&<div className="form-error">{error}</div>}
+        <button className="btn btn-primary full" type="submit" disabled={loading}>{loading?'Submitting...':'Create Account'}</button>
+      </>}
+    </form></div></div>
+}
+
+function DashboardLayout({ role }) {
+  const [open,setOpen]=useState(false)
+  const [active,setActive]=useState('overview')
+  const navigate=useNavigate()
+  const { logout }=useAuth()
+  const title={student:'Student Workspace',institution:'Institution Portal',employer:'Employer Portal',admin:'System Administration'}[role]
+  return <div className="dashboard"><aside className={open?'sidebar open':'sidebar'}><Logo light/><nav>{navItems[role].map(([key,label,Icon])=><button key={key} className={active===key?'active':''} onClick={()=>{setActive(key);setOpen(false)}}><Icon size={18}/><span>{label}</span></button>)}</nav><button className="logout" onClick={async()=>{await logout();navigate('/login')}}><LogOut size={18}/>Logout</button></aside>
+    {open&&<button className="sidebar-backdrop" onClick={()=>setOpen(false)} aria-label="Close menu"/>}
+    <div className="dashboard-main"><header className="dashboard-top"><button className="mobile-menu" onClick={()=>setOpen(true)}><Menu/></button><div><span>{title}</span><small>Demonstration workspace</small></div><div className="top-actions"><button><MessageCircle size={18}/></button><div className="top-avatar">{role[0].toUpperCase()}</div></div></header>
+      <DashboardContent role={role} active={active}/></div></div>
+}
+
+function DashboardContent({ role, active }) {
+  if(role==='student') return <StudentDashboard active={active}/>
+  if(role==='institution') return <InstitutionDashboard active={active}/>
+  if(role==='employer') return <EmployerDashboard active={active}/>
+  return <AdminDashboard active={active}/>
+}
+
+function StatCards({ cards }) {
+  return <div className="stat-cards">{cards.map(([label,value,Icon,color])=><article className="dash-card stat-card" key={label}><div className={`stat-icon ${color}`}><Icon size={21}/></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</div>
+}
+
+function Card({ title, action, children, className='' }) {
+  return <section className={`dash-card ${className}`}><div className="card-head"><h3>{title}</h3>{action&&<button>{action}</button>}</div>{children}</section>
+}
+
+function StudentDashboard({ active }) {
+  const cards=[[ 'NEIN','NEIN-KE-240184',Fingerprint,'blue'],['Current Level','Secondary School',GraduationCap,'gold'],['Registered Institution','Nairobi High School',Building2,'green'],['Verified Credentials','12',Award,'purple']]
+  if(active!=='overview') return <div className="dashboard-page"><PageTitle label={navItems.student.find(x=>x[0]===active)?.[1]}/><Card title={navItems.student.find(x=>x[0]===active)?.[1]}><EmptyFeature active={active}/></Card></div>
+  const performance=[{m:'Jan',v:76},{m:'Feb',v:81},{m:'Mar',v:79},{m:'Apr',v:84},{m:'May',v:87},{m:'Jun',v:91}]
+  return <div className="dashboard-page"><PageTitle label="Overview" note="Monday, 7 December 2026"/><StatCards cards={cards}/>
+    <div className="dashboard-grid"><Card title="Academic Performance" action="Last 6 months" className="wide"><ResponsiveContainer width="100%" height={220}><AreaChart data={performance}><defs><linearGradient id="score" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#1d4ed8" stopOpacity={0.25}/><stop offset="95%" stopColor="#1d4ed8" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" stroke="#edf1f7"/><XAxis dataKey="m"/><YAxis/><Tooltip/><Area type="monotone" dataKey="v" stroke="#1d4ed8" fill="url(#score)" strokeWidth={3}/></AreaChart></ResponsiveContainer></Card>
+      <Card title="Digital Identity"><div className="digital-id"><QRCodeSVG value="NEIN-KE-240184" size={105}/><div><span>NEIN</span><b>NEIN-KE-240184</b><small><BadgeCheck size={14}/> Identity verified</small></div></div></Card></div>
+    <div className="dashboard-grid thirds"><Card title="Academic Journey" className="two-span"><div className="mini-timeline">{journey.map(([n],i)=><div className={i<3?'done':i===3?'current':''} key={n}><span>{i<3?'✓':i+1}</span><b>{n}</b></div>)}</div></Card><Card title="Recent Activities"><div className="activity-list"><div><BadgeCheck/><span><b>Certificate verified</b><small>KCSE Certificate · 2 hours ago</small></span></div><div><Upload/><span><b>Transcript submitted</b><small>Nairobi High School · 3 days ago</small></span></div><div><UserCheck/><span><b>Profile identity updated</b><small>12 November 2026</small></span></div></div></Card></div>
+  </div>
+}
+
+function PageTitle({ label,note }) { return <div className="page-title"><div><h1>{label}</h1>{note&&<p>{note}</p>}</div><button className="btn btn-primary"><Download size={16}/> Export Report</button></div>}
+
+function EmptyFeature({ active }) {
+  const [modal,setModal]=useState(false)
+  if(active==='certificates'||active==='records'||active==='wallet'||active==='identity'||active==='profile'||active==='journey'||active==='requests'||active==='settings') return <div className="section-content">
+    {active==='wallet'&&<div className="wallet-grid">{['KCSE Certificate','Secondary Transcript','Identity Credential'].map((x,i)=><div className="wallet-card" key={x}><Award/><b>{x}</b><small>Verified · 2026</small><QRCodeSVG value={x} size={54}/></div>)}</div>}
+    {active==='identity'&&<div className="digital-id large"><QRCodeSVG value="NEIN-KE-240184" size={150}/><div><span>NATIONAL EDUCATION IDENTITY NUMBER</span><h2>NEIN-KE-240184</h2><p>Amina Njeri · Nairobi High School</p><b className="verified-pill"><BadgeCheck size={14}/> VERIFIED</b></div></div>}
+    {active==='journey'&&<div className="mini-timeline large-timeline">{journey.map(([n,d],i)=><div className={i<3?'done':i===3?'current':''} key={n}><span>{i<3?'✓':i+1}</span><b>{n}</b><small>{d}</small></div>)}</div>}
+    {['certificates','records','profile','requests','settings'].includes(active)&&<div className="simple-table"><div className="table-row head"><span>Item</span><span>Details</span><span>Status</span><span>Action</span></div>{studentRows.slice(0,3).map((r,i)=><div className="table-row" key={r.name}><span>{active==='profile'?r.name:['KCSE Certificate','Form 4 Transcript','Identity Letter'][i]}</span><span>{active==='profile'?r.id:r.institution}</span><span><em className="status verified">VERIFIED</em></span><span><button className="icon-btn" onClick={()=>setModal(true)}><Eye size={16}/></button></span></div>)}</div>}
+    {modal&&<Modal title="Record Details" onClose={()=>setModal(false)}><p>This is a demonstration record. It contains no real learner or credential data.</p><button className="btn btn-primary" onClick={()=>setModal(false)}>Close</button></Modal>}
+  </div>
+  return null
+}
+
+function InstitutionDashboard({ active }) {
+  if(active==='overview') {
+  const cards=[['Total Learners','3,842',Users,'blue'],['New Admissions','126',UserCheck,'green'],['Verified Students','3,516',BadgeCheck,'gold'],['Certificates Issued','1,208',Award,'purple']]
+  const trend=[{m:'Jan',a:320},{m:'Feb',a:390},{m:'Mar',a:365},{m:'Apr',a:480},{m:'May',a:510},{m:'Jun',a:590}]
+  return <div className="dashboard-page"><PageTitle label="Institution Overview" note="Nairobi High School"/><StatCards cards={cards}/><div className="dashboard-grid"><Card title="Recent Student Registrations" action="View Directory" className="wide"><StudentTable/></Card><Card title="Admission Trend"><ResponsiveContainer width="100%" height={220}><BarChart data={trend}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="m"/><YAxis/><Tooltip/><Bar dataKey="a" fill="#1d4ed8" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></Card></div></div>
+  } return <InstitutionSecondary active={active}/>
+}
+
+function StudentTable() {
+  const [query,setQuery]=useState(''); const [modal,setModal]=useState(false)
+  const rows=studentRows.filter(r=>r.name.toLowerCase().includes(query.toLower())||r.id.toLower().includes(query.toLower()))
+  return <><div className="table-tools"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search student or NEIN"/></div><button className="filter-btn">All Levels</button></div><div className="simple-table"><div className="table-row head"><span>Student</span><span>NEIN</span><span>Level</span><span>Status</span><span/></div>{rows.map(r=><div className="table-row" key={r.id}><span><b>{r.name}</b></span><span>{r.id}</span><span>{r.level}</span><span><em className={`status ${r.status==='Verified'?'verified':'pending'}`}>{r.status}</em></span><span><button className="icon-btn" onClick={()=>setModal(r)}><Eye size={16}/></button></span></div>)}</div>{modal&&<Modal title="Student Record" onClose={()=>setModal(false)}><p><b>{modal.name}</b></p><p>{modal.id} · {modal.institution}</p><button className="btn btn-primary" onClick={()=>setModal(false)}>Close</button></Modal>}</>
+}
+
+function InstitutionSecondary({active}) {
+  const [modal,setModal]=useState(false)
+  const title=navItems.institution.find(x=>x[0]===active)?.[1]||'Institution Page'
+  return <div className="dashboard-page"><PageTitle label={title}/><Card title={title} action={active==='register'?'+ Register Student':undefined}>{active==='students'?<StudentTable/>:<div className="section-content"><div className="feature-actions">{['Create academic record','Issue certificate','Submit transfer request','View verification requests'].map(x=><button key={x} onClick={()=>setModal(x)}><FileCheck2/> {x}</button>)}</div><p className="demo-note">This interface demonstrates the workflow using fictional school records.</p></div>}</Card>{modal&&<Modal title={modal} onClose={()=>setModal(false)}><p>Complete the form in a future backend-enabled version of ELIMU TRACE.</p><button className="btn btn-primary" onClick={()=>setModal(false)}>Done</button></Modal>}</div>
+}
+
+function EmployerDashboard({ active }) {
+  const [nein,setNein]=useState('NEIN-KE-240184')
+  const [result,setResult]=useState(null)
+  const [modal,setModal]=useState(false)
+  function verify(){setResult({name:'Amina Njeri',id:nein,institution:'Nairobi High School',qualification:'Kenya Certificate of Secondary Education',year:'2025',credential:'CERT-KCSE-2025-0418',status:'VERIFIED'})}
+  if(active!=='verify'&&active!=='overview') return <div className="dashboard-page"><PageTitle label={navItems.employer.find(x=>x[0]===active)?.[1]}/><Card title={navItems.employer.find(x=>x[0]===active)?.[1]}><div className="simple-table"><div className="table-row head"><span>Applicant</span><span>NEIN</span><span>Credential</span><span>Status</span></div>{studentRows.slice(0,3).map(r=><div className="table-row" key={r.id}><span>{r.name}</span><span>{r.id}</span><span>CERT-{r.level.toUpperCase()}-0418</span><span><em className={`status ${r.status==='Verified'?'verified':'pending'}`}>{r.status==='Verified'?'VERIFIED':'PENDING CONSENT'}</em></span></div>)}</div></Card></div>
+  return <div className="dashboard-page"><PageTitle label={active==='overview'?'Employer Overview':'Verify Academic Credentials'} note={active==='overview'?'Organization portal summary':'Search a learner or scan a credential QR code'}/>
+    {active==='overview'&&<StatCards cards={[['Credentials Checked','1,842',ShieldCheck,'blue'],['Verified','1,624',BadgeCheck,'green'],['Pending Consent','138',Activity,'gold'],['Invalid','80',X,'purple']]}/>}
+    {active==='verify'?<div className="verify-layout"><Card title="Credential Lookup" className="verify-form"><label>NEIN</label><div className="input-search"><Fingerprint/><input value={nein} onChange={e=>setNein(e.target.value)} placeholder="NEIN-KE-XXXXXX"/></div><label>Credential ID</label><input placeholder="CERT-XXXXXXXX-XXXX"/><div className="qr-zone" onClick={()=>setModal(true)}><div><Search/></div><b>Scan credential QR code</b><small>Visual demonstration</small></div><button className="btn btn-primary full" onClick={verify}>Search and Verify</button></Card>{result?<Card title="Verification Report" className="result-card"><div className="verified-banner"><BadgeCheck/><div><b>{result.status}</b><small>Simulation successful</small></div></div><dl><div><dt>Applicant Name</dt><dd>{result.name}</dd></div><div><dt>NEIN</dt><dd>{result.id}</dd></div><div><dt>Institution</dt><dd>{result.institution}</dd></div><div><dt>Qualification</dt><dd>{result.qualification}</dd></div><div><dt>Graduation Year</dt><dd>{result.year}</dd></div><div><dt>Credential ID</dt><dd>{result.credential}</dd></div></dl></Card>:<Card title="Verification Status"><div className="empty-result"><ShieldCheck/><h3>Ready to verify</h3><p>Enter a NEIN or credential ID to demonstrate the verification result.</p></div></Card>}</div>:<Card title="Recent Verification Activity"><div className="simple-table"><div className="table-row head"><span>Applicant</span><span>Credential</span><span>Status</span><span>Date</span></div>{studentRows.slice(0,3).map(r=><div className="table-row" key={r.id}><span>{r.name}</span><span>CERT-{r.level}-0418</span><span><em className="status verified">VERIFIED</em></span><span>7 Dec 2026</span></div>)}</div></Card>}
+    {modal&&<Modal title="QR Scanner" onClose={()=>setModal(false)}><div className="scanner"><QRCodeSVG value="ELIMU:CERT-KCSE-2025-0418" size={160}/><span/><p>Position the QR code inside the frame</p></div><button className="btn btn-primary" onClick={()=>{setModal(false);verify()}}>Use Demonstration QR</button></Modal>}
+  </div>
+}
+
+function AdminDashboard({active}) {
+  const [filter,setFilter]=useState('All')
+  if(active==='ghost') return <GhostLearner filter={filter} setFilter={setFilter}/>
+  if(active==='overview') { const cards=[['Total Learners','25,842',Users,'blue'],['Registered Institutions','350',Landmark,'green'],['Verified Credentials','18,018',Award,'gold'],['Suspected Duplicates','47',UserCheck,'purple']]
+  const data=[{m:'Jan',v:2200},{m:'Feb',v:2600},{m:'Mar',v:2480},{m:'Apr',v:3100},{m:'May',v:3400},{m:'Jun',v:3850}]
+  return <div className="dashboard-page"><PageTitle label="System Overview" note="National education network"/><StatCards cards={cards}/><div className="dashboard-grid"><Card title="Registration Statistics" action="2026" className="wide"><ResponsiveContainer width="100%" height={220}><LineChart data={data}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="m"/><YAxis/><Tooltip/><Line type="monotone" dataKey="v" stroke="#1d4ed8" strokeWidth={3}/></LineChart></ResponsiveContainer></Card><Card title="Verification Health"><div className="health-score"><div><strong>98%</strong><span>Accuracy</span></div></div></Card></div><div className="dashboard-grid thirds"><Card title="Recent System Activities" className="two-span"><div className="activity-list"><div><Landmark/><span><b>Institution approved</b><small>Coast Technical College · 18 min ago</small></span></div><div><Award/><span><b>Credential batch issued</b><small>1,240 certificates · 1 hour ago</small></span></div><div><ShieldCheck/><span><b>Verification completed</b><small>Employer request · 3 hours ago</small></span></div></div></Card><Card title="Risk Alerts"><div className="risk-list"><b>47</b><span>records require review</span><button onClick={()=>{}}>Open review queue</button></div></Card></div></div>
+  }
+  const title=navItems.admin.find(x=>x[0]===active)?.[1]||'Administration'
+  return <div className="dashboard-page"><PageTitle label={title}/><Card title={title}><div className="admin-table"><div className="simple-table"><div className="table-row head"><span>System record</span><span>Owner</span><span>Last updated</span><span>Status</span></div>{studentRows.map(r=><div className="table-row" key={r.id}><span>{r.name}</span><span>{r.institution}</span><span>7 Dec 2026</span><span><em className="status verified">ACTIVE</em></span></div>)}</div></div></Card></div>
+}
+
+function GhostLearner({filter,setFilter}) {
+  const [query,setQuery]=useState(''); const [modal,setModal]=useState(null)
+  const rows=[
+    {name:'Amina Njeri',nein:'NEIN-KE-240184',institution:'Nairobi High School',dob:'12 Mar 2010',duplicate:'NEIN-KE-240501',risk:'High'},
+    {name:'Daniel Otieno',nein:'NEIN-KE-240192',institution:'Kenya Technical University',dob:'28 Aug 2002',duplicate:'NEIN-KE-240612',risk:'Medium'},
+    {name:'Faith Kamau',nein:'NEIN-KE-240205',institution:'Green Valley Academy',dob:'05 Jan 2012',duplicate:'NEIN-KE-240730',risk:'Low'},
+  ].filter(r=>(filter==='All'||r.risk===filter)&&r.name.toLower().includes(query.toLower()))
+  return <div className="dashboard-page"><PageTitle label="Ghost Learner Detection" note="Potential duplicate review — no automatic fraud classification"/><Card title="Potential Duplicate Records"><div className="table-tools"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name or NEIN"/></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option>All</option><option>High</option><option>Medium</option><option>Low</option></select></div><div className="simple-table ghost-table"><div className="table-row head"><span>Student Name</span><span>NEIN</span><span>Institution</span><span>Date of Birth</span><span>Potential Duplicate</span><span>Risk Status</span><span/></div>{rows.map(r=><div className="table-row" key={r.nein}><span><b>{r.name}</b></span><span>{r.nein}</span><span>{r.institution}</span><span>{r.dob}</span><span>{r.duplicate}</span><span><em className={`status ${r.risk==='High'?'pending':'verified'}`}>{r.risk} Risk</em></span><span><button className="icon-btn" onClick={()=>setModal(r)}><Eye size={16}/></button></span></div>)}</div></Card>{modal&&<Modal title="Potential Duplicate Details" onClose={()=>setModal(null)}><p><b>{modal.name}</b></p><p>NEIN: {modal.nein}</p><p>Potential duplicate: {modal.duplicate}</p><p>Review required. A matching name or record does not prove fraud.</p><button className="btn btn-primary" onClick={()=>setModal(null)}>Mark for Review</button></Modal>}</div>
+}
+
+function CredentialVerification() {
+  const [id,setId]=useState('')
+  const [hash,setHash]=useState('')
+  const [result,setResult]=useState(null)
+  function verify(e){e.preventDefault(); setResult({holder:'Amina Njeri',institution:'Nairobi High School',qualification:'Kenya Certificate of Secondary Education',date:'18 November 2025',hash:hash||'0x7ac4...91f8',credential:id||'CERT-KCSE-2025-0418'})}
+  return <PublicLayout><main className="verify-public"><div className="verify-public-head"><span>CREDENTIAL VERIFICATION</span><h1>Verify Academic Credentials</h1><p>Enter credential details or upload a document for a simulated verification result.</p></div><div className="public-verify-grid"><form className="dash-card verification-form" onSubmit={verify}><h3>Credential details</h3><label>Enter credential ID</label><input value={id} onChange={e=>setId(e.target.value)} placeholder="CERT-XXXXXXXX-XXXX"/><label>Enter document hash</label><input value={hash} onChange={e=>setHash(e.target.value)} placeholder="0x..."/><label className="upload-box"><Upload/><b>Upload certificate</b><small>PDF, JPG or PNG · Demo only</small><input type="file" accept=".pdf,.jpg,.jpeg,.png"/></label><button className="btn btn-primary full" type="submit">Verify Credential</button></form>
+      {result?<Card title="Verification Result" className="credential-result"><div className="verified-banner"><BadgeCheck/><div><b>VERIFIED</b><small>Simulated blockchain result</small></div></div><dl><div><dt>Certificate holder</dt><dd>{result.holder}</dd></div><div><dt>Institution</dt><dd>{result.institution}</dd></div><div><dt>Qualification</dt><dd>{result.qualification}</dd></div><div><dt>Date issued</dt><dd>{result.date}</dd></div><div><dt>Document hash</dt><dd>{result.hash}</dd></div><div><dt>Credential ID</dt><dd>{result.credential}</dd></div></dl><div className="blockchain-note"><ShieldCheck/><span><b>Simulated verification record</b><small>This demo does not use a real blockchain, IPFS or cryptographic validation.</small></span></div></Card>:<Card title="Verification Result"><div className="empty-result"><Fingerprint/><h3>Waiting for verification</h3><p>Submit a credential ID to display a sample result.</p></div></Card>}</div></main><Footer/></PublicLayout>
+}
+
+function Modal({title,onClose,children}) {
+  return <div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><div className="modal-head"><h3>{title}</h3><button onClick={onClose}><X size={18}/></button></div><div className="modal-body">{children}</div></div></div>
+}
+
+function NotFound(){return <PublicLayout><div className="not-found"><h1>404</h1><p>This page could not be found.</p><Link className="btn btn-primary" to="/">Return Home</Link></div></PublicLayout>}
+
+export default function App(){
+  return <HashRouter><Routes>
+    <Route path="/" element={<Home/>}/>
+    <Route path="/login" element={<Login/>}/>
+    <Route path="/register" element={<Register/>}/>
+    <Route path="/verify" element={<CredentialVerification/>}/>
+    <Route path="/student" element={<ProtectedRoute role="STUDENT"><DashboardLayout role="student"/></ProtectedRoute>}/>
+    <Route path="/institution" element={<ProtectedRoute role="INSTITUTION"><DashboardLayout role="institution"/></ProtectedRoute>}/>
+    <Route path="/employer" element={<ProtectedRoute role="EMPLOYER"><DashboardLayout role="employer"/></ProtectedRoute>}/>
+    <Route path="/admin" element={<ProtectedRoute role="ADMIN"><DashboardLayout role="admin"/></ProtectedRoute>}/>
+    <Route path="*" element={<NotFound/>}/>
+  </Routes></HashRouter>
+}

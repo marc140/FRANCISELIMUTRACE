@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  INSTITUTION
+  EMPLOYER
+  ADMIN
+}
+
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum InstitutionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum EmployerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  role         Role
+  status       AccountStatus @default(ACTIVE)
+  refreshToken String?
+  student      Student?
+  institutionUser InstitutionUser?
+  employer     Employer?
+  notifications Notification[]
+  auditLogs    AuditLog[]    @relation("AuditActor")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Student {
+  id                 String            @id @default(cuid())
+  userId             String            @unique
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName           String
+  nationalId         String
+  birthCertificateNo String?
+  dateOfBirth        DateTime
+  gender             String
+  phone              String
+  county             String
+  subCounty          String
+  currentLevel       String
+  currentInstitution String?
+  nein               String            @unique
+  academicRecords    AcademicRecord[]
+  milestones         AcademicMilestone[]
+  certificates       Certificate[]
+  verificationRequests VerificationRequest[] @relation("StudentVerification")
+  consents           ConsentRecord[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+}
+
+model Institution {
+  id               String            @id @default(cuid())
+  name             String
+  registrationNo   String            @unique
+  category         String
+  level            String
+  county           String
+  subCounty        String
+  address          String
+  officialEmail    String            @unique
+  phone            String
+  status           InstitutionStatus @default(PENDING)
+  users            InstitutionUser[]
+  academicRecords  AcademicRecord[]
+  certificates     Certificate[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model InstitutionUser {
+  id            String      @id @default(cuid())
+  userId        String      @unique
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  fullName      String
+  createdAt     DateTime    @default(now())
+}
+
+model Employer {
+  id              String         @id @default(cuid())
+  userId          String         @unique
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationName String
+  registrationNo  String         @unique
+  organizationType String
+  contactName     String
+  phone           String
+  address         String
+  status          EmployerStatus @default(PENDING)
+  verificationRequests VerificationRequest[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model AcademicRecord {
+  id            String      @id @default(cuid())
+  studentId     String
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  level         String
+  title         String
+  grade         String?
+  year          Int
+  documentRef   String?
+  status        String      @default("PENDING")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model AcademicMilestone {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title     String
+  level     String
+  year      Int
+  createdAt DateTime @default(now())
+}
+
+model Certificate {
+  id                String      @id @default(cuid())
+  studentId         String
+  student           Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  institutionId     String
+  institution       Institution @relation(fields: [institutionId], references: [id])
+  qualification     String
+  verificationRef   String      @unique
+  documentRef       String?
+  issuedAt          DateTime
+  status            String      @default("PENDING")
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+}
+
+model VerificationRequest {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation("StudentVerification", fields: [studentId], references: [id])
+  employerId  String
+  employer    Employer  @relation(fields: [employerId], references: [id])
+  credentialId String?
+  status      String    @default("PENDING_CONSENT")
+  result      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  consents    ConsentRecord[]
+}
+
+model ConsentRecord {
+  id          String              @id @default(cuid())
+  studentId   String
+  student     Student             @relation(fields: [studentId], references: [id])
+  requestId   String
+  request     VerificationRequest @relation(fields: [requestId], references: [id])
+  granted     Boolean
+  grantedAt   DateTime?
+  createdAt   DateTime            @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id])
+  action    String
+  entityType String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  email     String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
