@@ -9,6 +9,7 @@ datasource db {
 enum Role {
   STUDENT
   INSTITUTION
+  TEACHER
   EMPLOYER
   ADMIN
 }
@@ -18,6 +19,7 @@ enum AccountStatus {
   ACTIVE
   SUSPENDED
   REJECTED
+  DEACTIVATED
 }
 
 enum InstitutionStatus {
@@ -43,6 +45,7 @@ model User {
   refreshToken String?
   student      Student?
   institutionUser InstitutionUser?
+  teacher      Teacher?
   employer     Employer?
   notifications Notification[]
   auditLogs    AuditLog[]    @relation("AuditActor")
@@ -55,10 +58,10 @@ model Student {
   userId             String            @unique
   user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   fullName           String
-  nationalId         String
+  nationalId         String?
   birthCertificateNo String?
-  dateOfBirth        DateTime
-  gender             String
+  dateOfBirth        DateTime?
+  gender             String?
   phone              String
   county             String
   subCounty          String
@@ -87,6 +90,7 @@ model Institution {
   phone            String
   status           InstitutionStatus @default(PENDING)
   users            InstitutionUser[]
+  teachers         Teacher[]
   academicRecords  AcademicRecord[]
   certificates     Certificate[]
   createdAt        DateTime          @default(now())
@@ -101,6 +105,18 @@ model InstitutionUser {
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   fullName      String
   createdAt     DateTime    @default(now())
+}
+
+model Teacher {
+  id            String      @id @default(cuid())
+  userId        String      @unique
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  fullName      String
+  phone         String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
 
 model Employer {

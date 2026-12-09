@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { HashRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { HashRouter, Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Activity, Award, BadgeCheck, BarChart3, BookOpen, Building2,
   ChevronRight, Download, Eye, FileCheck2, Fingerprint,
@@ -28,6 +28,7 @@ const journey = [
 const navItems = {
   student: [['overview','Overview',LayoutDashboard],['profile','My Profile',UserRound],['identity','My Digital Identity',Fingerprint],['journey','Academic Journey',GraduationCap],['records','Academic Records',BookOpen],['certificates','Certificates',Award],['wallet','Digital Wallet',WalletCards],['requests','Verification Requests',BadgeCheck],['settings','Settings',Settings]],
   institution: [['overview','Overview',LayoutDashboard],['profile','Institution Profile',Building2],['register','Student Registration',UserCheck],['students','Student Directory',Users],['records','Academic Records',BookOpen],['certificates','Certificate Management',Award],['transfers','Student Transfers',TrendingUp],['requests','Verification Requests',BadgeCheck],['reports','Reports',BarChart3],['settings','Settings',Settings]],
+  teacher: [['overview','Overview',LayoutDashboard],['records','Academic Records',BookOpen]],
   employer: [['overview','Overview',LayoutDashboard],['verify','Verify Credentials',ShieldCheck],['history','Verification History',FileCheck2],['pending','Pending Requests',Activity],['reports','Reports',BarChart3],['profile','Organization Profile',Building2],['settings','Settings',Settings]],
   admin: [['overview','Overview',LayoutDashboard],['learners','Learner Management',Users],['institutions','Institution Management',Landmark],['identity','Identity Management',Fingerprint],['records','Academic Records',BookOpen],['credentials','Credential Management',Award],['ghost','Ghost Learner Detection',UserCheck],['monitor','Verification Monitoring',Eye],['reports','System Reports',BarChart3],['audit','Audit Logs',LockKeyhole],['settings','Settings',Settings]],
 }
@@ -132,26 +133,97 @@ function Login() {
   async function submit(e){
     e.preventDefault()
     const data=new FormData(e.currentTarget)
-    const identifier=String(data.get('email')||'').trim()
+    const identifier=String(data.get('identifier')||'').trim()
     const password=String(data.get('password')||'')
     if(!identifier||!password){setError('Please complete both login fields.');return}
     setLoading(true); setError('')
     try {
-      await login(identifier,password)
-      const redirect={STUDENT:'/student',INSTITUTION:'/institution',EMPLOYER:'/employer',ADMIN:'/admin'}
-      const me=await authApi.me().catch(()=>null)
-      navigate(me?.user?.role ? redirect[me.user.role] : `/${role}`)
+      const user=await login(identifier,password,Boolean(data.get('rememberMe')),role.toUpperCase())
+      const redirect={STUDENT:'/student',INSTITUTION:'/institution',TEACHER:'/teacher',EMPLOYER:'/employer',ADMIN:'/admin'}
+      if(!redirect[user.role]) throw new Error('This account role does not have a dashboard yet.')
+      navigate(redirect[user.role])
     } catch (err) {
       setError(err.message || 'Login failed. Check your credentials or confirm the backend is running.')
     } finally { setLoading(false) }
   }
-  return <div className="auth-page"><div className="auth-brand"><Logo light/><div><span>SECURE ACCESS</span><h1>Your academic identity, in trusted hands.</h1><p>Access your ELIMU TRACE dashboard with a simulated account.</p></div></div>
+  return <div className="auth-page"><div className="auth-brand"><Logo light/><div><span>SECURE ACCESS</span><h1>Your academic identity, in trusted hands.</h1><p>Sign in with the credentials registered to your ELIMU TRACE account.</p></div></div>
     <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Welcome back</h2><p>Sign in to continue</p>
-      <label>Account role</label><div className="role-grid">{['student','institution','employer','admin'].map(r=><button type="button" className={role===r?'active':''} onClick={()=>setRole(r)} key={r}>{r[0].toUpperCase()+r.slice(1)}</button>)}</div>
-      <label>Email or NEIN</label><input name="email" placeholder="name@example.com" /><label>Password</label><div className="password"><input name="password" type={show?'text':'password'} placeholder="Enter your password"/><button type="button" onClick={()=>setShow(!show)}><Eye size={17}/></button></div>
-      <div className="form-options"><label><input type="checkbox"/> Remember me</label><button type="button" onClick={async()=>{const email=prompt('Enter your account email'); if(email){try{await authApi.forgotPassword(email);alert('If the account exists, reset instructions will be sent.')}catch(err){alert(err.message)}}}}>Forgot password?</button></div>
+      <label>Account role</label><div className="role-grid">{['student','institution','teacher','employer','admin'].map(r=><button type="button" className={role===r?'active':''} onClick={()=>setRole(r)} key={r}>{r[0].toUpperCase()+r.slice(1)}</button>)}</div>
+      <label>Email or NEIN</label><input name="identifier" autoComplete="username" required placeholder="name@example.com or NEIN" /><label>Password</label><div className="password"><input name="password" type={show?'text':'password'} autoComplete="current-password" required placeholder="Enter your password"/><button type="button" onClick={()=>setShow(!show)} aria-label={show?'Hide password':'Show password'}><Eye size={17}/></button></div>
+      <div className="form-options"><label><input name="rememberMe" type="checkbox"/> Remember me</label><Link to="/forgot-password">Forgot password?</Link></div>
       {error&&<div className="form-error">{error}</div>}<button className="btn btn-primary full" type="submit" disabled={loading}>{loading?'Signing in...':'Login'} <ChevronRight size={18}/></button>
       <small>New to ELIMU TRACE? <Link to="/register">Create an account</Link></small>
+    </form></div></div>
+}
+
+function ForgotPassword() {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const [loading, setLoading] = useState(false)
+
+  async function submit(e) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      await authApi.forgotPassword(email)
+      setSent(true)
+    } catch (err) {
+      setError(err.message || 'Password reset could not be started.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <div className="auth-page"><div className="auth-brand"><Logo light/><div><span>ACCOUNT RECOVERY</span><h1>Get back to your academic identity.</h1><p>We will send a secure, time-limited password reset link to your account email.</p></div></div>
+    <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Reset your password</h2><p>Enter the email address linked to your account.</p>
+      {sent ? <div className="success-box">If the account exists, password reset instructions will be sent.</div> : <>
+        <label>Email address</label><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/>
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="btn btn-primary full" type="submit" disabled={loading}>{loading?'Sending...':'Send reset link'}</button>
+      </>}
+      <small><Link to="/login">Return to login</Link></small>
+    </form></div></div>
+}
+
+function ResetPassword() {
+  const [searchParams] = useSearchParams()
+  const token = searchParams.get('token') || ''
+  const [error, setError] = useState('')
+  const [complete, setComplete] = useState(false)
+  const [loading, setLoading] = useState(false)
+
+  async function submit(e) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    const password = String(data.get('password') || '')
+    if (password !== data.get('confirmPassword')) {
+      setError('Passwords do not match.')
+      return
+    }
+    setError('')
+    setLoading(true)
+    try {
+      await authApi.resetPassword(token, password)
+      setComplete(true)
+    } catch (err) {
+      setError(err.message || 'Password could not be reset.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <div className="auth-page"><div className="auth-brand"><Logo light/><div><span>SECURE ACCOUNT</span><h1>Choose a new password.</h1><p>Your reset link expires 30 minutes after it is issued.</p></div></div>
+    <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Set a new password</h2><p>Use at least 8 characters.</p>
+      {complete ? <div className="success-box">Password reset successfully. <Link to="/login">Sign in</Link></div> : <>
+        {!token&&<div className="form-error" role="alert">This reset link is missing its token. Request a new link.</div>}
+        <label>New password</label><input name="password" type="password" autoComplete="new-password" minLength={8} required disabled={!token}/>
+        <label>Confirm new password</label><input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required disabled={!token}/>
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="btn btn-primary full" type="submit" disabled={loading||!token}>{loading?'Updating...':'Update password'}</button>
+      </>}
+      {!complete&&<small><Link to="/forgot-password">Request another reset link</Link></small>}
     </form></div></div>
 }
 
@@ -160,6 +232,17 @@ function Register() {
   const [sent,setSent]=useState(false)
   const [error,setError]=useState('')
   const [loading,setLoading]=useState(false)
+  const [institutions,setInstitutions]=useState([])
+
+  useEffect(() => {
+    if (tab !== 'Teachers') return
+    let active = true
+    authApi.institutions()
+      .then(data => { if (active) setInstitutions(data.institutions) })
+      .catch(err => { if (active) setError(err.message || 'Approved institutions could not be loaded.') })
+    return () => { active = false }
+  }, [tab])
+
   async function submit(e){
     e.preventDefault()
     const data=Object.fromEntries(new FormData(e.currentTarget).entries())
@@ -169,10 +252,10 @@ function Register() {
     setLoading(true)
     try {
       if(tab==='Students') await authApi.registerStudent({
-        fullName:data.fullName,nationalId:data.nationalId,birthCertificateNo:data.birthCertificateNo,
-        dateOfBirth:data.dateOfBirth,gender:data.gender,email:data.email,phone:data.phone,
+        fullName:data.fullName,nationalId:data.nationalId || undefined,birthCertificateNo:data.birthCertificateNo || undefined,
+        dateOfBirth:data.dateOfBirth || undefined,gender:data.gender || undefined,email:data.email,phone:data.phone,
         county:data.county,subCounty:data.subCounty,currentLevel:data.currentLevel,
-        currentInstitution:data.currentInstitution,password:data.password,
+        currentInstitution:data.currentInstitution || undefined,password:data.password,
       })
       if(tab==='Institutions') await authApi.registerInstitution({
         institutionName:data.institutionName,registrationNo:data.registrationNo,
@@ -184,6 +267,10 @@ function Register() {
         organizationName:data.organizationName,registrationNo:data.registrationNo,
         organizationType:data.organizationType,contactName:data.contactName,
         officialEmail:data.email,phone:data.phone,address:data.address,password:data.password,
+      })
+      if(tab==='Teachers') await authApi.registerTeacher({
+        fullName:data.fullName,email:data.email,phone:data.phone,
+        institutionId:data.institutionId,password:data.password,
       })
       setSent(true)
     } catch (err) { setError(err.message || 'Registration could not be completed.') }
@@ -207,14 +294,19 @@ function Register() {
     ['organizationType','Organization type','text'],['contactName',"Contact person's name",'text'],
     ['email','Official email','email'],['phone','Phone number','tel'],['address','Physical address','text'],
   ]
-  const fields=tab==='Students'?studentFields:tab==='Institutions'?institutionFields:employerFields
-  return <div className="auth-page register-page"><div className="auth-brand"><Logo light/><div><span>JOIN THE NETWORK</span><h1>Create a secure education account.</h1><p>{tab==='Students'?'Your NEIN is generated securely by the backend.':tab==='Institutions'?'Institution accounts require administrator approval.':'Employer accounts require administrator approval.'}</p></div></div>
+  const teacherFields=[
+    ['fullName','Full name','text'],['email','Email address','email'],['phone','Phone number','tel'],
+  ]
+  const fields=tab==='Students'?studentFields:tab==='Institutions'?institutionFields:tab==='Employers'?employerFields:teacherFields
+  const tabs=['Students','Institutions','Teachers','Employers']
+  return <div className="auth-page register-page"><div className="auth-brand"><Logo light/><div><span>JOIN THE NETWORK</span><h1>Create a secure education account.</h1><p>{tab==='Students'?'A NEIN is generated if one has not already been assigned.':tab==='Institutions'?'Institution accounts require national administrator approval.':tab==='Teachers'?'Teacher accounts require approval from the selected institution.':'Employer accounts require administrator approval.'}</p></div></div>
     <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Create account</h2>
-      <div className="tabs">{['Students','Institutions','Employers'].map(t=><button type="button" className={tab===t?'active':''} onClick={()=>{setTab(t);setSent(false);setError('')}} key={t}>{t}</button>)}</div>
-      {sent?<div className="success-box"><BadgeCheck/> {tab==='Students'?'Student account submitted successfully.':'Registration submitted for administrator approval.'}</div>:<>
-        <div className="form-grid">{fields.map(([name,label,type])=><div key={name}><label>{label}</label><input name={name} type={type} required={name!=='birthCertificateNo'&&name!=='currentInstitution'} placeholder={label}/></div>)}
+      <div className="tabs">{tabs.map(t=><button type="button" className={tab===t?'active':''} onClick={()=>{setTab(t);setSent(false);setError('')}} key={t}>{t}</button>)}</div>
+      {sent?<div className="success-box"><BadgeCheck/> {tab==='Students'?'Student account created successfully.':tab==='Teachers'?'Teacher registration submitted for institution approval.':'Registration submitted for administrator approval.'}</div>:<>
+        <div className="form-grid">{fields.map(([name,label,type])=><div key={name}><label>{label}</label><input name={name} type={type} required={!['nationalId','birthCertificateNo','dateOfBirth','gender','currentInstitution'].includes(name)} placeholder={label}/></div>)}
+          {tab==='Teachers'&&<div><label>Approved institution</label><select name="institutionId" required defaultValue=""><option value="" disabled>Select an institution</option>{institutions.map(institution=><option value={institution.id} key={institution.id}>{institution.name} — {institution.county}</option>)}</select>{institutions.length===0&&<small>No approved institutions are currently available.</small>}</div>}
           <div><label>Password</label><input name="password" type="password" required minLength={8} placeholder="Minimum 8 characters"/></div>
-          {tab==='Students'&&<div><label>Confirm password</label><input name="confirmPassword" type="password" required placeholder="Confirm password"/></div>}
+          {tab!=='Teachers'&&<div><label>Confirm password</label><input name="confirmPassword" type="password" required placeholder="Confirm password"/></div>}
         </div>
         {error&&<div className="form-error">{error}</div>}
         <button className="btn btn-primary full" type="submit" disabled={loading}>{loading?'Submitting...':'Create Account'}</button>
@@ -227,8 +319,8 @@ function DashboardLayout({ role }) {
   const [active,setActive]=useState('overview')
   const navigate=useNavigate()
   const { logout }=useAuth()
-  const title={student:'Student Workspace',institution:'Institution Portal',employer:'Employer Portal',admin:'System Administration'}[role]
-  return <div className="dashboard"><aside className={open?'sidebar open':'sidebar'}><Logo light/><nav>{navItems[role].map(([key,label,Icon])=><button key={key} className={active===key?'active':''} onClick={()=>{setActive(key);setOpen(false)}}><Icon size={18}/><span>{label}</span></button>)}</nav><button className="logout" onClick={async()=>{await logout();navigate('/login')}}><LogOut size={18}/>Logout</button></aside>
+  const title={student:'Student Workspace',institution:'Institution Portal',teacher:'Teacher Workspace',employer:'Employer Portal',admin:'System Administration'}[role]
+  return <div className="dashboard"><aside className={open?'sidebar open':'sidebar'}><Logo light/><nav>{navItems[role].map(([key,label,Icon])=><button key={key} className={active===key?'active':''} onClick={()=>{setActive(key);setOpen(false)}}><Icon size={18}/><span>{label}</span></button>)}</nav><button className="logout" onClick={async()=>{try{await logout();navigate('/login')}catch(err){window.alert(err.message||'Logout could not be completed.')}}}><LogOut size={18}/>Logout</button></aside>
     {open&&<button className="sidebar-backdrop" onClick={()=>setOpen(false)} aria-label="Close menu"/>}
     <div className="dashboard-main"><header className="dashboard-top"><button className="mobile-menu" onClick={()=>setOpen(true)}><Menu/></button><div><span>{title}</span><small>Demonstration workspace</small></div><div className="top-actions"><button><MessageCircle size={18}/></button><div className="top-avatar">{role[0].toUpperCase()}</div></div></header>
       <DashboardContent role={role} active={active}/></div></div>
@@ -237,6 +329,7 @@ function DashboardLayout({ role }) {
 function DashboardContent({ role, active }) {
   if(role==='student') return <StudentDashboard active={active}/>
   if(role==='institution') return <InstitutionDashboard active={active}/>
+  if(role==='teacher') return <TeacherDashboard active={active}/>
   if(role==='employer') return <EmployerDashboard active={active}/>
   return <AdminDashboard active={active}/>
 }
@@ -258,6 +351,15 @@ function StudentDashboard({ active }) {
       <Card title="Digital Identity"><div className="digital-id"><QRCodeSVG value="NEIN-KE-240184" size={105}/><div><span>NEIN</span><b>NEIN-KE-240184</b><small><BadgeCheck size={14}/> Identity verified</small></div></div></Card></div>
     <div className="dashboard-grid thirds"><Card title="Academic Journey" className="two-span"><div className="mini-timeline">{journey.map(([n],i)=><div className={i<3?'done':i===3?'current':''} key={n}><span>{i<3?'✓':i+1}</span><b>{n}</b></div>)}</div></Card><Card title="Recent Activities"><div className="activity-list"><div><BadgeCheck/><span><b>Certificate verified</b><small>KCSE Certificate · 2 hours ago</small></span></div><div><Upload/><span><b>Transcript submitted</b><small>Nairobi High School · 3 days ago</small></span></div><div><UserCheck/><span><b>Profile identity updated</b><small>12 November 2026</small></span></div></div></Card></div>
   </div>
+}
+
+function TeacherDashboard({ active }) {
+  const { user } = useAuth()
+  const label = active === 'overview' ? 'Teacher Workspace' : 'Academic Records'
+  return <div className="dashboard-page"><PageTitle label={label}/><Card title={label}>
+    <div className="empty-result"><GraduationCap/><h3>{user?.teacher?.institution?.name || 'Teacher account'}</h3>
+      <p>Your teacher account is active. Institution-scoped academic tools will be available as those workflows are implemented.</p></div>
+  </Card></div>
 }
 
 function PageTitle({ label,note }) { return <div className="page-title"><div><h1>{label}</h1>{note&&<p>{note}</p>}</div><button className="btn btn-primary"><Download size={16}/> Export Report</button></div>}
@@ -347,10 +449,13 @@ export default function App(){
   return <HashRouter><Routes>
     <Route path="/" element={<Home/>}/>
     <Route path="/login" element={<Login/>}/>
+    <Route path="/forgot-password" element={<ForgotPassword/>}/>
+    <Route path="/reset-password" element={<ResetPassword/>}/>
     <Route path="/register" element={<Register/>}/>
     <Route path="/verify" element={<CredentialVerification/>}/>
     <Route path="/student" element={<ProtectedRoute role="STUDENT"><DashboardLayout role="student"/></ProtectedRoute>}/>
     <Route path="/institution" element={<ProtectedRoute role="INSTITUTION"><DashboardLayout role="institution"/></ProtectedRoute>}/>
+    <Route path="/teacher" element={<ProtectedRoute role="TEACHER"><DashboardLayout role="teacher"/></ProtectedRoute>}/>
     <Route path="/employer" element={<ProtectedRoute role="EMPLOYER"><DashboardLayout role="employer"/></ProtectedRoute>}/>
     <Route path="/admin" element={<ProtectedRoute role="ADMIN"><DashboardLayout role="admin"/></ProtectedRoute>}/>
     <Route path="*" element={<NotFound/>}/>

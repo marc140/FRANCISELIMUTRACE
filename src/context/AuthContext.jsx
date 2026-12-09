@@ -17,10 +17,10 @@ export function AuthProvider({ children }) {
     return () => { active = false }
   }, [])
 
-  async function login(identifier, password) {
+  async function login(identifier, password, rememberMe, role) {
     setLoading(true)
     try {
-      const data = await authApi.login(identifier, password)
+      const data = await authApi.login(identifier, password, rememberMe, role)
       setUser(data.user)
       return data.user
     } finally {
@@ -29,8 +29,11 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
-    try { await authApi.logout() } catch {}
-    setUser(null)
+    try {
+      await authApi.logout()
+    } finally {
+      setUser(null)
+    }
   }
 
   return <AuthContext.Provider value={{ user, loading, restoring, login, logout }}>{children}</AuthContext.Provider>
