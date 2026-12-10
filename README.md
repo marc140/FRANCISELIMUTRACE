@@ -32,7 +32,9 @@ cookies. Refresh-token digests, rather than raw refresh tokens, are stored in
 the database. Production requires distinct JWT secrets of at least 32
 characters. Production cookies require HTTPS and use `SameSite=None` so the
 GitHub Pages frontend can call a separately hosted API. State-changing API
-requests also require an exact `Origin` match with `FRONTEND_ORIGIN`.
+requests require an exact `Origin` match with one of the comma-separated
+`FRONTEND_ORIGINS` values. The legacy single-origin `FRONTEND_ORIGIN` remains
+supported.
 
 Password reset emails require SMTP configuration in the API environment:
 `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, and `SMTP_FROM`. Set `SMTP_USER` and
@@ -40,16 +42,46 @@ Password reset emails require SMTP configuration in the API environment:
 full frontend base URL used to construct reset links; for GitHub Pages, include
 the repository path. `FRONTEND_ORIGIN` is only the origin, without a path.
 
-## Public deployment status
+## Production deployment: Render and Neon
 
-GitHub Pages deploys the frontend only. It does not host the Express API or
-PostgreSQL database, so sign-in, registration, recovery, and other database
-features are unavailable on the public site until an API and database have
-been deployed and configured. Configure the repository variable `VITE_API_URL`
-with the HTTPS API base URL to include it in the next Pages build. Configure
-the API's `FRONTEND_ORIGIN` as `https://marc140.github.io`, and set production
-secrets and SMTP credentials in the API hosting provider; do not put secrets
-in Vite variables or source control.
+The repository includes a Render Blueprint in `render.yaml`. Create a Neon
+PostgreSQL database, then configure these Render environment variables without
+committing their values:
+
+- `DATABASE_URL`: Neon pooled connection string for the running API.
+- `DIRECT_URL`: Neon direct, non-pooled connection string for Prisma migrations.
+- `JWT_SECRET` and `JWT_REFRESH_SECRET`: distinct random secrets of at least
+  32 characters. Generate each separately with
+  `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`.
+- `FRONTEND_ORIGINS`: `https://marc140.github.io`.
+- `FRONTEND_URL`: `https://marc140.github.io/FRANCISELIMUTRACE`.
+
+Render supplies `PORT`. The Blueprint builds with `npm ci && npm run
+prisma:generate`, then starts with `npm run prisma:deploy && npm start`.
+`prisma:deploy` runs `prisma migrate deploy`; it does not reset or seed the
+database. The API health check is `/api/health`.
+
+After Render deploys, set the GitHub repository **Actions variable**
+`VITE_API_URL` to the HTTPS API base URL (for example,
+`https://elimu-trace-api.onrender.com`, with no trailing slash), then run the
+Pages workflow from **Actions → Deploy ELIMU TRACE to GitHub Pages → Run
+workflow**. The existing workflow already passes this variable to the Vite
+build and retains the `/FRANCISELIMUTRACE/` base path. `VITE_API_URL` is public
+configuration; never put database URLs, JWT secrets, or private keys in Vite
+variables.
+
+For manual production commands, after setting the environment variables:
+
+```sh
+npm ci
+npm run prisma:generate
+npm run prisma:deploy
+npm start
+```
+
+GitHub Pages hosts only the static frontend; deploying it does not deploy the
+API or database. Cross-site authentication depends on the browser accepting
+secure `SameSite=None` cookies from the Render API.
 
 ## Verification
 

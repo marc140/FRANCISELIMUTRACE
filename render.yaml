@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: elimu-trace-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run prisma:generate
+    startCommand: npm run prisma:deploy && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_ORIGINS
+        value: https://marc140.github.io
+      - key: FRONTEND_URL
+        value: https://marc140.github.io/FRANCISELIMUTRACE
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false

@@ -37,64 +37,92 @@ enum EmployerStatus {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  passwordHash String
-  role         Role
-  status       AccountStatus @default(ACTIVE)
-  refreshToken String?
-  student      Student?
+  id              String           @id @default(cuid())
+  email           String           @unique
+  passwordHash    String
+  role            Role
+  status          AccountStatus    @default(ACTIVE)
+  refreshToken    String?
+  student         Student?
   institutionUser InstitutionUser?
-  teacher      Teacher?
-  employer     Employer?
-  notifications Notification[]
-  auditLogs    AuditLog[]    @relation("AuditActor")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  teacher         Teacher?
+  employer        Employer?
+  notifications   Notification[]
+  auditLogs       AuditLog[]       @relation("AuditActor")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 }
 
 model Student {
-  id                 String            @id @default(cuid())
-  userId             String            @unique
-  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fullName           String
-  nationalId         String?
-  birthCertificateNo String?
-  dateOfBirth        DateTime?
-  gender             String?
-  phone              String
-  county             String
-  subCounty          String
-  currentLevel       String
-  currentInstitution String?
-  nein               String            @unique
-  academicRecords    AcademicRecord[]
-  milestones         AcademicMilestone[]
-  certificates       Certificate[]
-  verificationRequests VerificationRequest[] @relation("StudentVerification")
-  consents           ConsentRecord[]
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  id                       String                @id @default(cuid())
+  userId                   String                @unique
+  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName                 String
+  nationalId               String?
+  birthCertificateNo       String?
+  dateOfBirth              DateTime?
+  gender                   String?
+  phone                    String
+  county                   String
+  subCounty                String
+  countyId                 String?
+  countyRecord             County?               @relation("StudentCounty", fields: [countyId], references: [id], onDelete: SetNull)
+  subCountyId              String?
+  subCountyRecord          SubCounty?            @relation("StudentSubCounty", fields: [subCountyId], references: [id], onDelete: SetNull)
+  currentLevel             String
+  currentInstitution       String?
+  currentInstitutionId     String?
+  currentInstitutionRecord Institution?          @relation("CurrentInstitutionStudents", fields: [currentInstitutionId], references: [id], onDelete: SetNull)
+  wardId                   String?
+  ward                     Ward?                 @relation(fields: [wardId], references: [id], onDelete: SetNull)
+  locality                 String?
+  guardianConsent          GuardianConsent?
+  nein                     String                @unique
+  academicRecords          AcademicRecord[]
+  milestones               AcademicMilestone[]
+  certificates             Certificate[]
+  verificationRequests     VerificationRequest[] @relation("StudentVerification")
+  consents                 ConsentRecord[]
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  @@index([county])
+  @@index([subCounty])
+  @@index([countyId])
+  @@index([subCountyId])
 }
 
 model Institution {
-  id               String            @id @default(cuid())
-  name             String
-  registrationNo   String            @unique
-  category         String
-  level            String
-  county           String
-  subCounty        String
-  address          String
-  officialEmail    String            @unique
-  phone            String
-  status           InstitutionStatus @default(PENDING)
-  users            InstitutionUser[]
-  teachers         Teacher[]
-  academicRecords  AcademicRecord[]
-  certificates     Certificate[]
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id              String            @id @default(cuid())
+  name            String
+  registrationNo  String            @unique
+  category        String
+  level           String
+  county          String
+  subCounty       String
+  countyId        String?
+  countyRecord    County?           @relation("InstitutionCounty", fields: [countyId], references: [id], onDelete: SetNull)
+  subCountyId     String?
+  subCountyRecord SubCounty?        @relation("InstitutionSubCounty", fields: [subCountyId], references: [id], onDelete: SetNull)
+  address         String
+  officialEmail   String            @unique
+  phone           String
+  status          InstitutionStatus @default(PENDING)
+  wardId          String?
+  ward            Ward?             @relation(fields: [wardId], references: [id], onDelete: SetNull)
+  locality        String?
+  users           InstitutionUser[]
+  teachers        Teacher[]
+  currentStudents Student[]         @relation("CurrentInstitutionStudents")
+  academicRecords AcademicRecord[]
+  certificates    Certificate[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([county])
+  @@index([subCounty])
+  @@index([countyId])
+  @@index([subCountyId])
 }
 
 model InstitutionUser {
@@ -108,31 +136,125 @@ model InstitutionUser {
 }
 
 model Teacher {
-  id            String      @id @default(cuid())
-  userId        String      @unique
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  institutionId String
-  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  fullName      String
-  phone         String
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  id              String      @id @default(cuid())
+  userId          String      @unique
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institutionId   String
+  institution     Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  fullName        String
+  phone           String
+  countyId        String?
+  countyRecord    County?     @relation("TeacherCounty", fields: [countyId], references: [id], onDelete: SetNull)
+  subCountyId     String?
+  subCountyRecord SubCounty?  @relation("TeacherSubCounty", fields: [subCountyId], references: [id], onDelete: SetNull)
+  wardId          String?
+  ward            Ward?       @relation(fields: [wardId], references: [id], onDelete: SetNull)
+  locality        String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([countyId])
+  @@index([subCountyId])
 }
 
 model Employer {
-  id              String         @id @default(cuid())
-  userId          String         @unique
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organizationName String
-  registrationNo  String         @unique
-  organizationType String
-  contactName     String
-  phone           String
-  address         String
-  status          EmployerStatus @default(PENDING)
+  id                   String                @id @default(cuid())
+  userId               String                @unique
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationName     String
+  registrationNo       String                @unique
+  organizationType     String
+  contactName          String
+  phone                String
+  address              String
+  countyId             String?
+  countyRecord         County?               @relation("EmployerCounty", fields: [countyId], references: [id], onDelete: SetNull)
+  subCountyId          String?
+  subCountyRecord      SubCounty?            @relation("EmployerSubCounty", fields: [subCountyId], references: [id], onDelete: SetNull)
+  status               EmployerStatus        @default(PENDING)
+  wardId               String?
+  ward                 Ward?                 @relation(fields: [wardId], references: [id], onDelete: SetNull)
+  locality             String?
   verificationRequests VerificationRequest[]
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  @@index([countyId])
+  @@index([subCountyId])
+}
+
+model Country {
+  id        String   @id
+  code      String   @unique
+  name      String   @unique
+  counties  County[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model County {
+  id           String        @id
+  code         Int           @unique
+  name         String
+  countryId    String
+  country      Country       @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  subCounties  SubCounty[]
+  students     Student[]     @relation("StudentCounty")
+  institutions Institution[] @relation("InstitutionCounty")
+  teachers     Teacher[]     @relation("TeacherCounty")
+  employers    Employer[]    @relation("EmployerCounty")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([countryId, name])
+  @@index([countryId])
+}
+
+model SubCounty {
+  id           String        @id
+  code         Int           @unique
+  name         String
+  countyId     String
+  county       County        @relation(fields: [countyId], references: [id], onDelete: Restrict)
+  wards        Ward[]
+  students     Student[]     @relation("StudentSubCounty")
+  institutions Institution[] @relation("InstitutionSubCounty")
+  teachers     Teacher[]     @relation("TeacherSubCounty")
+  employers    Employer[]    @relation("EmployerSubCounty")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([countyId, name])
+  @@index([countyId])
+}
+
+model Ward {
+  id           String        @id
+  code         Int           @unique
+  name         String
+  subCountyId  String
+  subCounty    SubCounty     @relation(fields: [subCountyId], references: [id], onDelete: Restrict)
+  students     Student[]
+  institutions Institution[]
+  teachers     Teacher[]
+  employers    Employer[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([subCountyId, name])
+  @@index([subCountyId])
+}
+
+model GuardianConsent {
+  id            String   @id @default(cuid())
+  studentId     String   @unique
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardianName  String
+  guardianEmail String
+  guardianPhone String
+  consentMethod String
+  consentedAt   DateTime
+  createdAt     DateTime @default(now())
 }
 
 model AcademicRecord {
@@ -143,7 +265,9 @@ model AcademicRecord {
   institution   Institution @relation(fields: [institutionId], references: [id])
   level         String
   title         String
+  subject       String?
   grade         String?
+  performance   String?
   year          Int
   documentRef   String?
   status        String      @default("PENDING")
@@ -162,64 +286,67 @@ model AcademicMilestone {
 }
 
 model Certificate {
-  id                String      @id @default(cuid())
-  studentId         String
-  student           Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  institutionId     String
-  institution       Institution @relation(fields: [institutionId], references: [id])
-  qualification     String
-  verificationRef   String      @unique
-  documentRef       String?
-  issuedAt          DateTime
-  status            String      @default("PENDING")
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  id              String      @id @default(cuid())
+  studentId       String
+  student         Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  institutionId   String
+  institution     Institution @relation(fields: [institutionId], references: [id])
+  qualification   String
+  verificationRef String      @unique
+  documentRef     String?
+  issuedAt        DateTime
+  status          String      @default("PENDING")
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 }
 
 model VerificationRequest {
-  id          String    @id @default(cuid())
-  studentId   String
-  student     Student   @relation("StudentVerification", fields: [studentId], references: [id])
-  employerId  String
-  employer    Employer  @relation(fields: [employerId], references: [id])
+  id           String          @id @default(cuid())
+  studentId    String
+  student      Student         @relation("StudentVerification", fields: [studentId], references: [id])
+  employerId   String
+  employer     Employer        @relation(fields: [employerId], references: [id])
   credentialId String?
-  status      String    @default("PENDING_CONSENT")
-  result      String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  consents    ConsentRecord[]
+  dedupeKey    String?         @unique
+  status       String          @default("PENDING_CONSENT")
+  result       String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  consents     ConsentRecord[]
 }
 
 model ConsentRecord {
-  id          String              @id @default(cuid())
-  studentId   String
-  student     Student             @relation(fields: [studentId], references: [id])
-  requestId   String
-  request     VerificationRequest @relation(fields: [requestId], references: [id])
-  granted     Boolean
-  grantedAt   DateTime?
-  createdAt   DateTime            @default(now())
+  id        String              @id @default(cuid())
+  studentId String
+  student   Student             @relation(fields: [studentId], references: [id])
+  requestId String
+  request   VerificationRequest @relation(fields: [requestId], references: [id])
+  granted   Boolean
+  grantedAt DateTime?
+  createdAt DateTime            @default(now())
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  actorId   String?
-  actor     User?    @relation("AuditActor", fields: [actorId], references: [id])
-  action    String
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+  action     String
   entityType String
-  entityId  String?
-  metadata  Json?
-  ipAddress String?
-  createdAt DateTime @default(now())
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
 }
 
 model PasswordResetToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   email     String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 }
 
 model Notification {

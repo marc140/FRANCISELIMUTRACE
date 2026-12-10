@@ -12,6 +12,8 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts'
 import { QRCodeSVG } from 'qrcode.react'
+import { counties as kenyaCounties, getConstituencies, getWards } from '../shared/kenya-geo.js'
+import { isMinorOnDate, registrationSchemas } from '../shared/registration-validation.js'
 import { useAuth } from './context/AuthContext.jsx'
 import { authApi } from './services/api.js'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
@@ -227,86 +229,118 @@ function ResetPassword() {
     </form></div></div>
 }
 
+function KenyaLocationFields({ location, setLocation, localityRequired=false }) {
+    const countyCode = Number(location.countyCode)
+    const constituencyOptions = countyCode ? getConstituencies(countyCode) : []
+    const wardOptions = location.constituencyCode ? getWards(Number(location.constituencyCode)) : []
+
+    return <>
+      <div><label>Country</label><input value="Kenya" readOnly aria-readonly="true"/></div>
+      <div><label>County</label><select name="countyCode" required value={location.countyCode} onChange={event=>setLocation({countyCode:event.target.value,constituencyCode:'',wardCode:'',locality:location.locality})}>
+        <option value="">Select county</option>{kenyaCounties.map(county=><option value={county.code} key={county.code}>{county.name}</option>)}
+      </select></div>
+      <div><label>Sub-county</label><select name="constituencyCode" required disabled={!location.countyCode} value={location.constituencyCode} onChange={event=>setLocation({...location,constituencyCode:event.target.value,wardCode:''})}>
+        <option value="">{location.countyCode?'Select sub-county':'Select a county first'}</option>{constituencyOptions.map(constituency=><option value={constituency.code} key={constituency.code}>{constituency.name}</option>)}
+      </select></div>
+      <div><label>Ward</label><select name="wardCode" required disabled={!location.constituencyCode} value={location.wardCode} onChange={event=>setLocation({...location,wardCode:event.target.value})}>
+        <option value="">{location.constituencyCode?'Select ward':'Select a sub-county first'}</option>{wardOptions.map(ward=><option value={ward.code} key={ward.code}>{ward.name}</option>)}
+      </select></div>
+      <div><label>Village, estate or locality {localityRequired?'':'(optional)'}</label><input name="locality" maxLength={100} value={location.locality} onChange={event=>setLocation({...location,locality:event.target.value})} required={localityRequired} placeholder="e.g. estate or neighbourhood"/></div>
+    </>
+}
+
 function Register() {
   const [tab,setTab]=useState('Students')
   const [sent,setSent]=useState(false)
   const [error,setError]=useState('')
   const [loading,setLoading]=useState(false)
   const [institutions,setInstitutions]=useState([])
+    const [institutionsLoading,setInstitutionsLoading]=useState(false)
+    const [institutionError,setInstitutionError]=useState('')
+    const [location,setLocation]=useState({countyCode:'',constituencyCode:'',wardCode:'',locality:''})
+    const [dateOfBirth,setDateOfBirth]=useState('')
+    const today=new Date().toISOString().slice(0,10)
 
   useEffect(() => {
-    if (tab !== 'Teachers') return
+      if (!['Students','Teachers'].includes(tab)) return
     let active = true
+      setInstitutionsLoading(true)
+      setInstitutionError('')
     authApi.institutions()
       .then(data => { if (active) setInstitutions(data.institutions) })
-      .catch(err => { if (active) setError(err.message || 'Approved institutions could not be loaded.') })
+        .catch(err => { if (active) setInstitutionError(err.message || 'Approved institutions could not be loaded.') })
+        .finally(() => { if (active) setInstitutionsLoading(false) })
     return () => { active = false }
   }, [tab])
 
   async function submit(e){
     e.preventDefault()
-    const data=Object.fromEntries(new FormData(e.currentTarget).entries())
+      const formData=Object.fromEntries(new FormData(e.currentTarget).entries())
+      const raw={
+        ...formData,
+        ...location,
+        ...(tab==='Students'?{guardianConsent:Boolean(formData.guardianConsent)}:{}),
+      }
     setError('')
-    if (tab==='Students' && data.password!==data.confirmPassword) { setError('Passwords do not match.'); return }
-    if (String(data.password||'').length<8) { setError('Password must contain at least 8 characters.'); return }
+      const validation=registrationSchemas[tab].safeParse(raw)
+      if(!validation.success){
+        setError(validation.error.issues[0]?.message||'Review the registration fields and try again.')
+        return
+      }
+      const data=validation.data
     setLoading(true)
     try {
-      if(tab==='Students') await authApi.registerStudent({
-        fullName:data.fullName,nationalId:data.nationalId || undefined,birthCertificateNo:data.birthCertificateNo || undefined,
-        dateOfBirth:data.dateOfBirth || undefined,gender:data.gender || undefined,email:data.email,phone:data.phone,
-        county:data.county,subCounty:data.subCounty,currentLevel:data.currentLevel,
-        currentInstitution:data.currentInstitution || undefined,password:data.password,
-      })
-      if(tab==='Institutions') await authApi.registerInstitution({
-        institutionName:data.institutionName,registrationNo:data.registrationNo,
-        institutionCategory:data.institutionCategory,institutionLevel:data.institutionLevel,
-        county:data.county,subCounty:data.subCounty,address:data.address,
-        officialEmail:data.email,phone:data.phone,administratorName:data.administratorName,password:data.password,
-      })
-      if(tab==='Employers') await authApi.registerEmployer({
-        organizationName:data.organizationName,registrationNo:data.registrationNo,
-        organizationType:data.organizationType,contactName:data.contactName,
-        officialEmail:data.email,phone:data.phone,address:data.address,password:data.password,
-      })
-      if(tab==='Teachers') await authApi.registerTeacher({
-        fullName:data.fullName,email:data.email,phone:data.phone,
-        institutionId:data.institutionId,password:data.password,
-      })
+        if(tab==='Students') await authApi.registerStudent(data)
+        if(tab==='Institutions') await authApi.registerInstitution(data)
+        if(tab==='Employers') await authApi.registerEmployer(data)
+        if(tab==='Teachers') await authApi.registerTeacher(data)
       setSent(true)
     } catch (err) { setError(err.message || 'Registration could not be completed.') }
     finally { setLoading(false) }
   }
   const studentFields=[
-    ['fullName','Full name','text'],['nationalId','National ID or birth certificate number','text'],
-    ['birthCertificateNo','Birth certificate number (optional)','text'],['dateOfBirth','Date of birth','date'],
-    ['gender','Gender','text'],['email','Email address','email'],['phone','Phone number','tel'],
-    ['county','County','text'],['subCounty','Sub-county','text'],['currentLevel','Current education level','text'],
-    ['currentInstitution','Current institution','text'],
+      ['fullName','Full name','text'],['nationalId','National ID (optional if birth certificate is provided)','text'],
+      ['birthCertificateNo','Birth certificate number (optional if National ID is provided)','text'],
+      ['dateOfBirth','Date of birth','date'],['email','Email address','email'],['phone','Kenyan phone number','tel'],
   ]
   const institutionFields=[
     ['institutionName','Institution name','text'],['registrationNo','Institution registration number','text'],
-    ['institutionCategory','Institution category','text'],['institutionLevel','Institution level','text'],
-    ['county','County','text'],['subCounty','Sub-county','text'],['address','Physical address','text'],
-    ['email','Official email','email'],['phone','Phone number','tel'],['administratorName',"Administrator's full name",'text'],
+      ['address','Physical address','text'],['officialEmail','Official email','email'],
+      ['phone','Kenyan phone number','tel'],['administratorName',"Administrator's full name",'text'],
   ]
   const employerFields=[
     ['organizationName','Organization name','text'],['registrationNo','Business registration number','text'],
-    ['organizationType','Organization type','text'],['contactName',"Contact person's name",'text'],
-    ['email','Official email','email'],['phone','Phone number','tel'],['address','Physical address','text'],
+      ['contactName',"Contact person's name",'text'],['officialEmail','Official email','email'],
+      ['phone','Kenyan phone number','tel'],['address','Physical address','text'],
   ]
   const teacherFields=[
-    ['fullName','Full name','text'],['email','Email address','email'],['phone','Phone number','tel'],
+      ['fullName','Full name','text'],['email','Email address','email'],['phone','Kenyan phone number','tel'],
   ]
-  const fields=tab==='Students'?studentFields:tab==='Institutions'?institutionFields:tab==='Employers'?employerFields:teacherFields
+    const fields=tab==='Students'?studentFields:tab==='Institutions'?institutionFields:tab==='Employers'?employerFields:teacherFields
+    const selectFields={
+      currentLevel:['ECDE','Primary','Junior School','Senior School','TVET','College','University'],
+      institutionCategory:['ECDE Centre','Primary School','Junior School','Senior School','TVET Institution','College','University'],
+      institutionLevel:['ECDE Centre','Primary School','Junior School','Senior School','TVET Institution','College','University'],
+      organizationType:['Private company','Public sector','Non-profit organization','Recruitment agency','Other'],
+    }
+    const isChild=tab==='Students'&&dateOfBirth&&isMinorOnDate(dateOfBirth)
   const tabs=['Students','Institutions','Teachers','Employers']
-  return <div className="auth-page register-page"><div className="auth-brand"><Logo light/><div><span>JOIN THE NETWORK</span><h1>Create a secure education account.</h1><p>{tab==='Students'?'A NEIN is generated if one has not already been assigned.':tab==='Institutions'?'Institution accounts require national administrator approval.':tab==='Teachers'?'Teacher accounts require approval from the selected institution.':'Employer accounts require administrator approval.'}</p></div></div>
+    return <div className="auth-page register-page"><div className="auth-brand"><Logo light/><div><span>JOIN THE NETWORK</span><h1>Create a secure education account.</h1><p>{tab==='Students'?'A NEIN is generated if one has not already been assigned.':tab==='Institutions'?'Institution accounts require national administrator approval.':tab==='Teachers'?'Teacher accounts require approval from the selected institution.':'Employer accounts require administrator approval.'}</p></div></div>
     <div className="auth-form-wrap"><form className="auth-form" onSubmit={submit}><h2>Create account</h2>
       <div className="tabs">{tabs.map(t=><button type="button" className={tab===t?'active':''} onClick={()=>{setTab(t);setSent(false);setError('')}} key={t}>{t}</button>)}</div>
       {sent?<div className="success-box"><BadgeCheck/> {tab==='Students'?'Student account created successfully.':tab==='Teachers'?'Teacher registration submitted for institution approval.':'Registration submitted for administrator approval.'}</div>:<>
-        <div className="form-grid">{fields.map(([name,label,type])=><div key={name}><label>{label}</label><input name={name} type={type} required={!['nationalId','birthCertificateNo','dateOfBirth','gender','currentInstitution'].includes(name)} placeholder={label}/></div>)}
-          {tab==='Teachers'&&<div><label>Approved institution</label><select name="institutionId" required defaultValue=""><option value="" disabled>Select an institution</option>{institutions.map(institution=><option value={institution.id} key={institution.id}>{institution.name} — {institution.county}</option>)}</select>{institutions.length===0&&<small>No approved institutions are currently available.</small>}</div>}
-          <div><label>Password</label><input name="password" type="password" required minLength={8} placeholder="Minimum 8 characters"/></div>
-          {tab!=='Teachers'&&<div><label>Confirm password</label><input name="confirmPassword" type="password" required placeholder="Confirm password"/></div>}
+          <div className="form-grid">
+            {fields.map(([name,label,type])=><div key={name}><label>{label}</label><input name={name} type={type} required={!['nationalId','birthCertificateNo'].includes(name)} min={type==='date'?'1900-01-01':undefined} max={type==='date'?today:undefined} maxLength={type==='tel'?20:undefined} autoComplete={type==='email'?'email':type==='tel'?'tel':undefined} inputMode={type==='tel'?'tel':undefined} value={name==='dateOfBirth'?dateOfBirth:undefined} onChange={name==='dateOfBirth'?event=>setDateOfBirth(event.target.value):undefined} placeholder={label}/></div>)}
+            {tab==='Students'&&<fieldset className="gender-field"><legend>Gender</legend><label><input name="gender" type="radio" value="Male" required/> Male</label><label><input name="gender" type="radio" value="Female" required/> Female</label></fieldset>}
+            {tab==='Students'&&<div><label>Current education level</label><select name="currentLevel" required defaultValue=""><option value="" disabled>Select education level</option>{selectFields.currentLevel.map(item=><option key={item}>{item}</option>)}</select></div>}
+            {tab==='Institutions'&&<div><label>Institution type</label><select name="institutionCategory" required defaultValue=""><option value="" disabled>Select institution type</option>{selectFields.institutionCategory.map(item=><option key={item}>{item}</option>)}</select></div>}
+            {tab==='Institutions'&&<div><label>Education level</label><select name="institutionLevel" required defaultValue=""><option value="" disabled>Select education level</option>{selectFields.institutionLevel.map(item=><option key={item}>{item}</option>)}</select></div>}
+            {tab==='Employers'&&<div><label>Organization type</label><select name="organizationType" required defaultValue=""><option value="" disabled>Select organization type</option>{selectFields.organizationType.map(item=><option key={item}>{item}</option>)}</select></div>}
+            {(tab==='Students'||tab==='Teachers')&&<div><label>{tab==='Students'?'Current institution':'Approved institution'}</label><select name={tab==='Students'?'currentInstitutionId':'institutionId'} required defaultValue="" disabled={institutionsLoading}><option value="">{institutionsLoading?'Loading approved institutions...':'Select an approved institution'}</option>{institutions.map(institution=><option value={institution.id} key={institution.id}>{institution.name} — {institution.county}</option>)}</select>{institutionError&&<small className="form-hint">{institutionError}</small>}{!institutionsLoading&&!institutionError&&institutions.length===0&&<small className="form-hint">No approved institutions are currently available.</small>}</div>}
+            <KenyaLocationFields location={location} setLocation={setLocation}/>
+            {isChild&&<><div><label>Parent/guardian full name</label><input name="guardianName" required autoComplete="name"/></div><div><label>Parent/guardian email</label><input name="guardianEmail" type="email" required autoComplete="email"/></div><div><label>Parent/guardian Kenyan phone number</label><input name="guardianPhone" type="tel" required autoComplete="tel"/></div><label className="consent-option"><input name="guardianConsent" type="checkbox" required/><span>I am the parent or legal guardian and consent to this learner's registration.</span></label></>}
+            <div><label>Password</label><input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} placeholder="At least 8 characters; avoid common passwords"/></div>
+            <div><label>Confirm password</label><input name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={128}/></div>
         </div>
         {error&&<div className="form-error">{error}</div>}
         <button className="btn btn-primary full" type="submit" disabled={loading}>{loading?'Submitting...':'Create Account'}</button>
@@ -343,6 +377,7 @@ function Card({ title, action, children, className='' }) {
 }
 
 function StudentDashboard({ active }) {
+  if(active==='records') return <StudentAcademicHistory/>
   const cards=[[ 'NEIN','NEIN-KE-240184',Fingerprint,'blue'],['Current Level','Secondary School',GraduationCap,'gold'],['Registered Institution','Nairobi High School',Building2,'green'],['Verified Credentials','12',Award,'purple']]
   if(active!=='overview') return <div className="dashboard-page"><PageTitle label={navItems.student.find(x=>x[0]===active)?.[1]}/><Card title={navItems.student.find(x=>x[0]===active)?.[1]}><EmptyFeature active={active}/></Card></div>
   const performance=[{m:'Jan',v:76},{m:'Feb',v:81},{m:'Mar',v:79},{m:'Apr',v:84},{m:'May',v:87},{m:'Jun',v:91}]
@@ -351,6 +386,23 @@ function StudentDashboard({ active }) {
       <Card title="Digital Identity"><div className="digital-id"><QRCodeSVG value="NEIN-KE-240184" size={105}/><div><span>NEIN</span><b>NEIN-KE-240184</b><small><BadgeCheck size={14}/> Identity verified</small></div></div></Card></div>
     <div className="dashboard-grid thirds"><Card title="Academic Journey" className="two-span"><div className="mini-timeline">{journey.map(([n],i)=><div className={i<3?'done':i===3?'current':''} key={n}><span>{i<3?'✓':i+1}</span><b>{n}</b></div>)}</div></Card><Card title="Recent Activities"><div className="activity-list"><div><BadgeCheck/><span><b>Certificate verified</b><small>KCSE Certificate · 2 hours ago</small></span></div><div><Upload/><span><b>Transcript submitted</b><small>Nairobi High School · 3 days ago</small></span></div><div><UserCheck/><span><b>Profile identity updated</b><small>12 November 2026</small></span></div></div></Card></div>
   </div>
+}
+
+function StudentAcademicHistory() {
+  const [state,setState]=useState({records:[],loading:true,error:''})
+  useEffect(()=>{
+    let cancelled=false
+    authApi.studentAcademicRecords()
+      .then(response=>{if(!cancelled)setState({records:response.records,loading:false,error:''})})
+      .catch(error=>{if(!cancelled)setState({records:[],loading:false,error:error.message||'Academic history could not be loaded.'})})
+    return ()=>{cancelled=true}
+  },[])
+  return <div className="dashboard-page"><PageTitle label="Academic Records"/><Card title="My Academic History">
+    {state.loading&&<p role="status">Loading academic records...</p>}
+    {state.error&&<div className="form-error" role="alert">{state.error}</div>}
+    {!state.loading&&!state.error&&state.records.length===0&&<div className="empty-result"><BookOpen/><p>No academic records are available yet.</p></div>}
+    {!state.loading&&!state.error&&state.records.length>0&&<div className="simple-table"><div className="table-row head"><span>Subject</span><span>Institution</span><span>Year</span><span>Grade / performance</span></div>{state.records.map(record=><div className="table-row" key={record.id}><span>{record.subject||record.title}</span><span>{record.institution?.name||'Institution'}</span><span>{record.year}</span><span>{[record.grade,record.performance].filter(Boolean).join(' · ')||'Pending'}</span></div>)}</div>}
+  </Card></div>
 }
 
 function TeacherDashboard({ active }) {
@@ -398,13 +450,26 @@ function InstitutionSecondary({active}) {
 
 function EmployerDashboard({ active }) {
   const [nein,setNein]=useState('NEIN-KE-240184')
+  const [credentialId,setCredentialId]=useState('')
   const [result,setResult]=useState(null)
+  const [error,setError]=useState('')
+  const [loading,setLoading]=useState(false)
   const [modal,setModal]=useState(false)
-  function verify(){setResult({name:'Amina Njeri',id:nein,institution:'Nairobi High School',qualification:'Kenya Certificate of Secondary Education',year:'2025',credential:'CERT-KCSE-2025-0418',status:'VERIFIED'})}
+  async function verify(){
+    setError('')
+    setResult(null)
+    setLoading(true)
+    try {
+      const response=await authApi.requestVerification(nein,credentialId)
+      setResult(response.request)
+    } catch (err) {
+      setError(err.message||'The verification request could not be submitted.')
+    } finally { setLoading(false) }
+  }
   if(active!=='verify'&&active!=='overview') return <div className="dashboard-page"><PageTitle label={navItems.employer.find(x=>x[0]===active)?.[1]}/><Card title={navItems.employer.find(x=>x[0]===active)?.[1]}><div className="simple-table"><div className="table-row head"><span>Applicant</span><span>NEIN</span><span>Credential</span><span>Status</span></div>{studentRows.slice(0,3).map(r=><div className="table-row" key={r.id}><span>{r.name}</span><span>{r.id}</span><span>CERT-{r.level.toUpperCase()}-0418</span><span><em className={`status ${r.status==='Verified'?'verified':'pending'}`}>{r.status==='Verified'?'VERIFIED':'PENDING CONSENT'}</em></span></div>)}</div></Card></div>
   return <div className="dashboard-page"><PageTitle label={active==='overview'?'Employer Overview':'Verify Academic Credentials'} note={active==='overview'?'Organization portal summary':'Search a learner or scan a credential QR code'}/>
     {active==='overview'&&<StatCards cards={[['Credentials Checked','1,842',ShieldCheck,'blue'],['Verified','1,624',BadgeCheck,'green'],['Pending Consent','138',Activity,'gold'],['Invalid','80',X,'purple']]}/>}
-    {active==='verify'?<div className="verify-layout"><Card title="Credential Lookup" className="verify-form"><label>NEIN</label><div className="input-search"><Fingerprint/><input value={nein} onChange={e=>setNein(e.target.value)} placeholder="NEIN-KE-XXXXXX"/></div><label>Credential ID</label><input placeholder="CERT-XXXXXXXX-XXXX"/><div className="qr-zone" onClick={()=>setModal(true)}><div><Search/></div><b>Scan credential QR code</b><small>Visual demonstration</small></div><button className="btn btn-primary full" onClick={verify}>Search and Verify</button></Card>{result?<Card title="Verification Report" className="result-card"><div className="verified-banner"><BadgeCheck/><div><b>{result.status}</b><small>Simulation successful</small></div></div><dl><div><dt>Applicant Name</dt><dd>{result.name}</dd></div><div><dt>NEIN</dt><dd>{result.id}</dd></div><div><dt>Institution</dt><dd>{result.institution}</dd></div><div><dt>Qualification</dt><dd>{result.qualification}</dd></div><div><dt>Graduation Year</dt><dd>{result.year}</dd></div><div><dt>Credential ID</dt><dd>{result.credential}</dd></div></dl></Card>:<Card title="Verification Status"><div className="empty-result"><ShieldCheck/><h3>Ready to verify</h3><p>Enter a NEIN or credential ID to demonstrate the verification result.</p></div></Card>}</div>:<Card title="Recent Verification Activity"><div className="simple-table"><div className="table-row head"><span>Applicant</span><span>Credential</span><span>Status</span><span>Date</span></div>{studentRows.slice(0,3).map(r=><div className="table-row" key={r.id}><span>{r.name}</span><span>CERT-{r.level}-0418</span><span><em className="status verified">VERIFIED</em></span><span>7 Dec 2026</span></div>)}</div></Card>}
+    {active==='verify'?<div className="verify-layout"><Card title="Credential Lookup" className="verify-form"><label>NEIN</label><div className="input-search"><Fingerprint/><input value={nein} onChange={e=>setNein(e.target.value)} placeholder="NEIN-KE-XXXXXX"/></div><label>Credential ID (optional)</label><input value={credentialId} onChange={e=>setCredentialId(e.target.value)} placeholder="CERT-XXXXXXXX-XXXX"/><div className="qr-zone" onClick={()=>setModal(true)}><div><Search/></div><b>Scan credential QR code</b><small>QR scanning is not configured in this environment.</small></div>{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn btn-primary full" onClick={verify} disabled={loading}>{loading?'Submitting request...':'Request Verification'}</button></Card>{result?<Card title="Verification Request" className="result-card"><div className="verified-banner"><Activity/><div><b>Pending learner consent</b><small>Request submitted successfully</small></div></div><dl><div><dt>Request ID</dt><dd>{result.id}</dd></div><div><dt>Student record</dt><dd>{result.studentId}</dd></div><div><dt>Credential ID</dt><dd>{result.credentialId||'General academic verification'}</dd></div><div><dt>Status</dt><dd>{result.status}</dd></div><div><dt>Submitted</dt><dd>{new Date(result.createdAt).toLocaleString()}</dd></div></dl></Card>:<Card title="Verification Status"><div className="empty-result"><ShieldCheck/><h3>Ready to request verification</h3><p>A request is sent to the learner for consent before any academic details are disclosed.</p></div></Card>}</div>:<Card title="Recent Verification Activity"><div className="simple-table"><div className="table-row head"><span>Applicant</span><span>Credential</span><span>Status</span><span>Date</span></div>{studentRows.slice(0,3).map(r=><div className="table-row" key={r.id}><span>{r.name}</span><span>CERT-{r.level}-0418</span><span><em className="status verified">VERIFIED</em></span><span>7 Dec 2026</span></div>)}</div></Card>}
     {modal&&<Modal title="QR Scanner" onClose={()=>setModal(false)}><div className="scanner"><QRCodeSVG value="ELIMU:CERT-KCSE-2025-0418" size={160}/><span/><p>Position the QR code inside the frame</p></div><button className="btn btn-primary" onClick={()=>{setModal(false);verify()}}>Use Demonstration QR</button></Modal>}
   </div>
 }

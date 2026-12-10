@@ -48,5 +48,8 @@ export function authCookieOptions(isProduction, maxAge) {
 }
 
 export function isTrustedOrigin(requestOrigin, trustedOrigin) {
-  return typeof requestOrigin === 'string' && requestOrigin === trustedOrigin
+  if (typeof requestOrigin !== 'string') return false
+  return Array.isArray(trustedOrigin)
+    ? trustedOrigin.includes(requestOrigin)
+    : requestOrigin === trustedOrigin
 }

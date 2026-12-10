@@ -51,4 +51,6 @@ test('state-changing requests accept only the configured browser origin', () => 
   assert.equal(isTrustedOrigin('https://elimutrace.example', 'https://elimutrace.example'), true)
   assert.equal(isTrustedOrigin('https://attacker.example', 'https://elimutrace.example'), false)
   assert.equal(isTrustedOrigin(undefined, 'https://elimutrace.example'), false)
+  assert.equal(isTrustedOrigin('https://marc140.github.io', ['https://marc140.github.io', 'http://localhost:5173']), true)
+  assert.equal(isTrustedOrigin('https://attacker.example', ['https://marc140.github.io', 'http://localhost:5173']), false)
 })

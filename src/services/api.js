@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || ''
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 class ApiError extends Error {
   constructor(message, status) {
@@ -49,4 +49,21 @@ export const authApi = {
   registerTeacher: (body) => request('/api/auth/register/teacher', { method: 'POST', body: JSON.stringify(body) }),
   registerInstitution: (body) => request('/api/auth/register/institution', { method: 'POST', body: JSON.stringify(body) }),
   registerEmployer: (body) => request('/api/auth/register/employer', { method: 'POST', body: JSON.stringify(body) }),
+  requestVerification: (studentNein, credentialId) => request('/api/employer/verification-request', {
+    method: 'POST',
+    body: JSON.stringify({ studentNein, ...(credentialId ? { credentialId } : {}) }),
+  }),
+  studentAcademicRecords: () => requestWithSession('/api/student/academic-records'),
+  adminPending: () => requestWithSession('/api/admin/pending'),
+  adminStudents: (params = {}) => {
+    const query = new URLSearchParams(params)
+    return request(`/api/admin/students${query.size ? `?${query}` : ''}`)
+  },
+  adminInstitutions: (params = {}) => {
+    const query = new URLSearchParams(params)
+    return request(`/api/admin/institutions${query.size ? `?${query}` : ''}`)
+  },
+  adminEmployers: () => requestWithSession('/api/admin/employers'),
+  adminAcademicRecords: () => requestWithSession('/api/admin/academic-records'),
+  adminAudit: () => requestWithSession('/api/admin/audit'),
 }
